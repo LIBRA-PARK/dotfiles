@@ -37,6 +37,7 @@ git clone git@github.com:LIBRA-PARK/dotfiles.git ~/dotfiles
 bash ~/dotfiles/scripts/dotfiles.sh                  # TUI 메뉴
 bash ~/dotfiles/scripts/dotfiles.sh setup [옵션]     # macOS 초기 세팅
 bash ~/dotfiles/scripts/dotfiles.sh font [옵션]      # 폰트 설치/확인
+bash ~/dotfiles/scripts/dotfiles.sh ai [옵션]        # Claude Code · Codex · Antigravity CLI 설치
 bash ~/dotfiles/scripts/dotfiles.sh theme [테마]     # 테마 적용 (themes/README.md 참고)
 bash ~/dotfiles/scripts/dotfiles.sh themes-index     # themes/README.md 인덱스 갱신
 bash ~/dotfiles/scripts/dotfiles.sh ssh [명령]       # SSH 호스트 등록, 헬스체크, SFTP 설정
@@ -163,6 +164,29 @@ bash ~/dotfiles/scripts/dotfiles.sh ssh sftp [호스트]    # <프로젝트>/.vs
 - **비밀번호는 받거나 저장하지 않습니다.** 접속 정보도 이 레포가 아니라 `~/.ssh/config` 와
   각 프로젝트의 `.vscode/sftp.json` 에만 남습니다.
 
+### AI CLI
+
+Claude Code, Codex, Antigravity 를 각자의 공식 설치 스크립트로 한 번에 설치합니다.
+셋 다 `~/.local/bin` 에 설치되고, 이미 있는 CLI 는 건너뜁니다. macOS 초기 세팅의 `ai` 항목도 같은 스크립트(`scripts/lib/ai-cli.sh`)를 호출합니다.
+
+```bash
+bash ~/dotfiles/scripts/dotfiles.sh ai                    # 없는 CLI 를 전부 설치
+bash ~/dotfiles/scripts/dotfiles.sh ai --only codex,agy   # 일부만
+bash ~/dotfiles/scripts/dotfiles.sh ai --list             # 설치 상태와 버전
+bash ~/dotfiles/scripts/dotfiles.sh ai --dry-run          # 실행할 명령만 출력
+bash ~/dotfiles/scripts/dotfiles.sh ai --update           # claude, codex 설치 스크립트를 다시 실행
+```
+
+| key      | CLI         | 실행 파일 | 설치 스크립트                                              |
+| -------- | ----------- | --------- | ---------------------------------------------------------- |
+| `claude` | Claude Code | `claude`  | `curl -fsSL https://claude.ai/install.sh \| bash`              |
+| `codex`  | Codex       | `codex`   | `curl -fsSL https://chatgpt.com/codex/install.sh \| sh`        |
+| `agy`    | Antigravity | `agy`     | `curl -fsSL https://antigravity.google/cli/install.sh \| bash` |
+
+- Codex 설치 스크립트가 끝에 묻는 "Start Codex now?" 는 `CODEX_NON_INTERACTIVE=1` 로 건너뜁니다.
+- Antigravity 는 스스로 백그라운드 업데이트하므로 `--update` 에서도 건너뜁니다.
+- 설치 후 `~/.local/bin` 이 PATH 에 없으면 경고와 함께 추가할 줄을 알려 줍니다.
+
 ### SDKMAN
 
 프로젝트별 `.sdkmanrc`를 `applications/sdkman/<work|personal>/<project>/.sdkmanrc` 형태로 보관합니다.
@@ -204,17 +228,15 @@ bash scripts/dotfiles.sh setup --only node,claude  # 특정 항목만 설치
 | `ghostty`     | Ghostty                  | `brew install --cask ghostty`                     |
 | `ohmyzsh`     | Oh My Zsh                | `--unattended` 로 설치 (셸 변경은 별도 항목)      |
 | `node`        | Node.js                  | fnm + 최신 LTS, `.zshrc` 에 `fnm env` 등록        |
-| `claude`      | Claude Code              | Anthropic 공식 CLI                                |
-| `codex`       | Codex                    | `npm install -g @openai/codex`                    |
+| `ai`          | AI CLI                   | Claude Code · Codex · Antigravity (위 AI CLI 참고) |
 | `herdr`       | Herdr                    | herdr.dev 설치 스크립트                           |
-| `antigravity` | Antigravity              | Google Antigravity CLI                            |
 | `sdkman`      | SDKMAN                   | JVM 툴체인 매니저 (bash 4 이상이 없으면 Homebrew 로 먼저 설치) |
 | `font`        | Fonts                    | JetBrains Mono + D2Coding (Nerd Font 아이콘 포함) |
 | `dotfiles`    | dotfiles 링크            | `applications/` 심볼릭 링크 + 에디터 확장 설치    |
 | `shell`       | 기본 셸                  | `chsh` 로 zsh 전환                                |
 | `macos`       | macOS 기본 설정          | 키 반복 속도, Finder, Dock, 스크린샷 위치         |
 
-항목은 위 순서대로 설치되므로 의존 관계(Homebrew → fnm → Codex)가 자동으로 맞춰집니다.
+항목은 위 순서대로 설치되므로 의존 관계(Homebrew → Brewfile → fnm)가 자동으로 맞춰집니다.
 모든 항목은 여러 번 실행해도 안전하며, 홈에 기존 설정 파일이 있으면 `.bak.<타임스탬프>` 로 백업한 뒤 링크합니다.
 이 레포를 가리키던 옛 링크(디렉토리 이동으로 깨진 것 포함)는 백업 없이 새 경로로 교체합니다.
 레포에 아직 없는 설정 파일은 조용히 건너뜁니다.

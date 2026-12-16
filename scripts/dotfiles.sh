@@ -5,6 +5,7 @@
 #   bash scripts/dotfiles.sh                     # 메뉴에서 작업 선택
 #   bash scripts/dotfiles.sh setup [옵션]        # macOS 초기 세팅 (scripts/macos/setup.sh)
 #   bash scripts/dotfiles.sh font [옵션]         # 폰트 설치/확인 (scripts/lib/font.sh)
+#   bash scripts/dotfiles.sh ai [옵션]           # Claude Code · Codex · Antigravity CLI 설치 (scripts/lib/ai-cli.sh)
 #   bash scripts/dotfiles.sh theme [테마] [옵션] # 테마 적용 (scripts/lib/theme.sh)
 #   bash scripts/dotfiles.sh themes-index [옵션] # themes/README.md 인덱스 갱신
 #   bash scripts/dotfiles.sh ssh [명령] [옵션]   # SSH 호스트 등록, 헬스체크, SFTP 설정 (scripts/lib/ssh.sh)
@@ -26,6 +27,7 @@ script_for() {
   case "$1" in
     setup)        printf '%s\n' "$SCRIPTS_DIR/macos/setup.sh" ;;
     font)         printf '%s\n' "$SCRIPTS_DIR/lib/font.sh" ;;
+    ai)           printf '%s\n' "$SCRIPTS_DIR/lib/ai-cli.sh" ;;
     theme)        printf '%s\n' "$SCRIPTS_DIR/lib/theme.sh" ;;
     themes-index) printf '%s\n' "$SCRIPTS_DIR/lib/themes-index.sh" ;;
     ssh)          printf '%s\n' "$SCRIPTS_DIR/lib/ssh.sh" ;;
@@ -51,6 +53,8 @@ MENU=(
   "초기 세팅 미리보기 (dry-run)|setup|--dry-run"
   "폰트 설치|font|"
   "폰트 설치 상태|font|--list"
+  "AI CLI 설치 (Claude Code · Codex · Antigravity)|ai|"
+  "AI CLI 설치 상태|ai|--list"
   "테마 적용|theme|"
   "테마 지원 현황|theme|--list"
   "테마 인덱스 갱신|themes-index|"
@@ -88,7 +92,7 @@ run_menu() {
 main() {
   [[ "$(uname -s)" == "Darwin" ]] || die "이 저장소는 macOS 전용입니다. (현재: $(uname -s))"
   case "${1:-}" in
-    -h|--help) usage_from "${BASH_SOURCE[0]}" 15; exit 0 ;;
+    -h|--help) usage_from "${BASH_SOURCE[0]}" 16; exit 0 ;;
     "")
       if [[ -t 1 ]] && (exec 3</dev/tty) 2>/dev/null; then
         run_menu

@@ -49,10 +49,8 @@ ITEMS=(
   "ghostty|Ghostty|GPU 가속 터미널 에뮬레이터"
   "ohmyzsh|Oh My Zsh|zsh 프레임워크 (플러그인, 테마)"
   "node|Node.js (fnm)|fnm 버전 매니저 + 최신 LTS"
-  "claude|Claude Code|Anthropic 공식 CLI"
-  "codex|Codex|OpenAI CLI (npm, Node.js 필요)"
+  "ai|AI CLI|Claude Code · Codex · Antigravity (공식 설치 스크립트)"
   "herdr|Herdr|herdr.dev 설치 스크립트"
-  "antigravity|Antigravity|Google Antigravity CLI"
   "sdkman|SDKMAN|JVM 툴체인 매니저"
   "font|Fonts|JetBrainsMono + D2Coding (Nerd Font 아이콘 포함)"
   "dotfiles|dotfiles 링크|applications/ 의 설정 파일을 홈에 심볼릭 링크"
@@ -78,6 +76,14 @@ parse_items() {
   done
 }
 
+# claude, codex, agy 가 모두 있으면 0. 설치 직후에는 ~/.local/bin 이 아직 PATH 에 없을 수 있다.
+ai_installed() {
+  local bin
+  for bin in claude codex agy; do
+    has "$bin" || [[ -x "$HOME/.local/bin/$bin" ]] || return 1
+  done
+}
+
 # 이미 설치돼 있으면 0. 매번 확인하는 항목(설정 적용 등)은 1을 반환한다.
 item_installed() {
   case "$1" in
@@ -86,10 +92,8 @@ item_installed() {
     ghostty)     [[ -d "/Applications/Ghostty.app" ]] ;;
     ohmyzsh)     [[ -d "$HOME/.oh-my-zsh" ]] ;;
     node)        has fnm ;;
-    claude)      has claude ;;
-    codex)       has codex ;;
+    ai)          ai_installed ;;
     herdr)       has herdr ;;
-    antigravity) has antigravity ;;
     sdkman)      [[ -d "$HOME/.sdkman" ]] ;;
     font)        [[ -e "$HOME/Library/Fonts/JetBrainsMonoNerdFont-Regular.ttf" ]] ;;
     *)           return 1 ;;
@@ -328,32 +332,13 @@ install_node() {
   ok "Node.js $(node --version 2>/dev/null || echo LTS) 설치 완료"
 }
 
-install_claude() {
-  if has claude; then
-    skip "이미 설치됨"
-    return 0
+# AI CLI 는 scripts/lib/ai-cli.sh 에 로직을 두고 여기서는 위임만 한다.
+install_ai() {
+  if $DRY_RUN; then
+    bash "$SCRIPTS_DIR/lib/ai-cli.sh" --dry-run
+  else
+    bash "$SCRIPTS_DIR/lib/ai-cli.sh"
   fi
-  run_remote_script "https://claude.ai/install.sh" "Claude Code 설치 스크립트 실행" || return 1
-  ok "설치 완료"
-}
-
-install_codex() {
-  if has codex; then
-    skip "이미 설치됨"
-    return 0
-  fi
-
-  if ! has npm; then
-    # fnm 을 방금 설치했다면 현재 셸에 아직 반영되지 않았을 수 있다.
-    has fnm && eval "$(fnm env --shell bash)" 2>/dev/null || true
-  fi
-  if ! has npm && ! $DRY_RUN; then
-    warn "npm 이 없어 건너뜁니다. Node.js 항목을 먼저 설치하세요."
-    return 1
-  fi
-
-  run npm install -g @openai/codex || return 1
-  ok "설치 완료"
 }
 
 install_herdr() {
@@ -362,15 +347,6 @@ install_herdr() {
     return 0
   fi
   run_remote_script "https://herdr.dev/install.sh" "Herdr 설치 스크립트 실행" sh || return 1
-  ok "설치 완료"
-}
-
-install_antigravity() {
-  if has antigravity; then
-    skip "이미 설치됨"
-    return 0
-  fi
-  run_remote_script "https://antigravity.google/cli/install.sh" "Antigravity 설치 스크립트 실행" || return 1
   ok "설치 완료"
 }
 
@@ -515,10 +491,8 @@ install_item() {
     ghostty)     install_ghostty ;;
     ohmyzsh)     install_ohmyzsh ;;
     node)        install_node ;;
-    claude)      install_claude ;;
-    codex)       install_codex ;;
+    ai)          install_ai ;;
     herdr)       install_herdr ;;
-    antigravity) install_antigravity ;;
     sdkman)      install_sdkman ;;
     font)        install_font ;;
     dotfiles)    install_dotfiles ;;
@@ -543,7 +517,7 @@ print_list() {
     printf '  %s %-12s %s\n' "$mark" "${ITEM_KEYS[$i]}" "${ITEM_LABELS[$i]}"
   done
   printf '\n  %s✓%s = 이미 설치됨\n' "$C_GREEN" "$C_RESET"
-  printf '  --only 로 항목을 직접 지정할 수 있습니다. 예) --only homebrew,node,claude\n\n'
+  printf '  --only 로 항목을 직접 지정할 수 있습니다. 예) --only homebrew,node,ai\n\n'
 }
 
 usage() { usage_from "${BASH_SOURCE[0]}" 15; }
