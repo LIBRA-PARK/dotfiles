@@ -7,6 +7,7 @@
 #   bash scripts/macos/setup.sh --only brew,node
 #   bash scripts/macos/setup.sh --dry-run       # 실제 변경 없이 실행 내용만 출력
 #   bash scripts/macos/setup.sh --list          # 설치 항목과 현재 상태만 확인
+#   bash scripts/macos/setup.sh --links         # 설정 파일 링크 상태 (깨진 링크 · 일반 파일로 바뀐 것 표시)
 #   bash scripts/macos/setup.sh --items         # 항목을 key|라벨|설명|설치됨(1/0) 으로 출력 (dotfiles.sh 용)
 #
 # 모든 항목은 여러 번 실행해도 안전(idempotent)합니다.
@@ -25,6 +26,7 @@ BREW_PREFIX=""
 ASSUME_YES=false
 LIST_ONLY=false
 ITEMS_ONLY=false
+LINKS_ONLY=false
 ONLY_KEYS=""
 
 # 원격 설치 스크립트를 내려받아 실행한다.
@@ -158,6 +160,65 @@ select_interactive() {
 
 # ------------------------------------------------------------- 심볼릭 링크 --
 
+# 링크 목록. 한 줄에 "<applications/ 안 경로>|<설치될 경로>"
+# install_dotfiles 와 --links(상태 확인)가 같이 쓴다.
+link_targets() {
+  local app_support="$HOME/Library/Application Support"
+  printf '%s|%s\n' \
+    "git/.gitconfig"                "$HOME/.gitconfig" \
+    "git/.gitignore_global"         "$HOME/.gitignore_global" \
+    "shell/.zshrc"                  "$HOME/.zshrc" \
+    "shell/.zprofile"               "$HOME/.zprofile" \
+    "shell/aliases.zsh"             "$HOME/.config/zsh/aliases.zsh" \
+    "ghostty/config"                "$HOME/.config/ghostty/config" \
+    "claude/statusline.sh"          "$HOME/.claude/statusline-command.sh" \
+    "cursor/settings.json"          "$app_support/Cursor/User/settings.json" \
+    "cursor/keybindings.macos.json" "$app_support/Cursor/User/keybindings.json"
+}
+
+# 링크 하나의 상태. link_state <applications/ 안 경로> <설치될 경로>
+#   linked   이 레포 파일로 연결됨
+#   broken   링크가 있지만 가리키는 파일이 없음 (레포를 옮기거나 지움)
+#   elsewhere 다른 곳을 가리키는 링크 (다른 위치의 레포 등)
+#   replaced 링크가 아니라 일반 파일 (앱이 저장하면서 링크를 파일로 바꾼 경우 등)
+#   missing  아직 연결 안 됨
+#   norepo   레포에 원본 파일이 없음
+link_state() {
+  local src="$APPS_DIR/$1" dst="$2" cur
+  if [[ -L "$dst" ]]; then
+    cur="$(readlink "$dst")"
+    if [[ ! -e "$dst" ]]; then printf 'broken'
+    elif [[ "$cur" == "$src" ]]; then printf 'linked'
+    else printf 'elsewhere'; fi
+  elif [[ ! -e "$src" ]]; then printf 'norepo'
+  elif [[ -e "$dst" ]]; then printf 'replaced'
+  else printf 'missing'; fi
+}
+
+# 링크 상태를 한눈에 보여 준다. 문제가 있으면 1 을 반환한다.
+print_links() {
+  local src dst state mark note bad=0
+  printf '%s설정 파일 링크%s\n\n' "$C_BOLD" "$C_RESET"
+  while IFS='|' read -r src dst; do
+    state="$(link_state "$src" "$dst")"
+    case "$state" in
+      linked)    mark="${C_GREEN}✓${C_RESET}";  note="연결됨" ;;
+      broken)    mark="${C_RED}✗${C_RESET}";    note="깨진 링크 → $(readlink "$dst")"; bad=1 ;;
+      elsewhere) mark="${C_YELLOW}!${C_RESET}"; note="다른 곳을 가리킴 → $(readlink "$dst")"; bad=1 ;;
+      replaced)  mark="${C_YELLOW}!${C_RESET}"; note="링크가 아닌 일반 파일 (레포에 반영되지 않음)"; bad=1 ;;
+      missing)   mark="${C_DIM}·${C_RESET}";    note="아직 연결 안 됨" ;;
+      norepo)    mark="${C_DIM}·${C_RESET}";    note="레포에 파일 없음 (건너뜀)" ;;
+    esac
+    printf '  %s %-30s %s%s%s\n' "$mark" "$src" "$C_DIM" "$note" "$C_RESET"
+  done < <(link_targets)
+  printf '\n'
+  if ((bad)); then
+    printf '  %s!%s 문제가 있는 링크는 초기 세팅의 dotfiles 링크 항목을 다시 실행하면 바로잡습니다.\n' "$C_YELLOW" "$C_RESET"
+    printf '    (일반 파일·다른 링크는 .bak.<시각> 으로 백업한 뒤 이 레포로 연결합니다)\n\n'
+  fi
+  return $bad
+}
+
 # link <applications/ 안 경로> <설치될 경로>
 # 원본이 없으면 건너뛰고, 기존 파일이 있으면 백업한 뒤 링크한다.
 # 이 레포를 가리키던 옛 링크(경로 이동 등으로 깨진 것 포함)는 백업 없이 교체한다.
@@ -177,7 +238,8 @@ link() {
   cur=""
   [[ -L "$dst" ]] && cur="$(readlink "$dst")"
 
-  if [[ "$cur" == "$DOTFILES_DIR/"* ]]; then
+  if [[ "$cur" == "$DOTFILES_DIR/"* || ( -L "$dst" && ! -e "$dst" ) ]]; then
+    # 이 레포를 가리키던 옛 링크이거나 깨진 링크라 백업할 내용이 없다.
     info "옛 링크 교체: $dst ${C_DIM}(was ${cur#"$DOTFILES_DIR"/})${C_RESET}"
     run rm -f "$dst"
   elif [[ -e "$dst" || -L "$dst" ]]; then
@@ -188,6 +250,18 @@ link() {
   run mkdir -p "$(dirname "$dst")"
   run ln -s "$src" "$dst"
   ok "$dst -> $src"
+}
+
+# 이 레포의 커밋 전 검사(.githooks/pre-commit)를 켠다. 비밀 정보가 공개 레포에 올라가는 것을 막는다.
+install_git_hooks() {
+  local cur
+  cur="$(git -C "$DOTFILES_DIR" config --get core.hooksPath 2>/dev/null || true)"
+  if [[ "$cur" == ".githooks" ]]; then
+    skip "커밋 전 비밀 정보 검사 ${C_DIM}(이미 켜짐)${C_RESET}"
+    return 0
+  fi
+  run git -C "$DOTFILES_DIR" config core.hooksPath .githooks || return 1
+  ok "커밋 전 비밀 정보 검사를 켰습니다 ${C_DIM}(.githooks/pre-commit)${C_RESET}"
 }
 
 # zsh 설정 파일에 한 줄을 중복 없이 추가한다.
@@ -359,17 +433,12 @@ install_font() {
 }
 
 install_dotfiles() {
-  local app_support="$HOME/Library/Application Support"
+  local src dst
+  while IFS='|' read -r src dst; do
+    link "$src" "$dst"
+  done < <(link_targets)
 
-  link "git/.gitconfig"          "$HOME/.gitconfig"
-  link "git/.gitignore_global"   "$HOME/.gitignore_global"
-  link "shell/.zshrc"            "$HOME/.zshrc"
-  link "shell/.zprofile"         "$HOME/.zprofile"
-  link "shell/aliases.zsh"       "$HOME/.config/zsh/aliases.zsh"
-  link "ghostty/config"          "$HOME/.config/ghostty/config"
-  link "claude/statusline.sh"    "$HOME/.claude/statusline-command.sh"
-  link "cursor/settings.json"          "$app_support/Cursor/User/settings.json"
-  link "cursor/keybindings.macos.json" "$app_support/Cursor/User/keybindings.json"
+  install_git_hooks
 
   local list="$APPS_DIR/cursor/extensions.txt" ext
   [[ -f "$list" ]] || { skip "cursor ${C_DIM}(extensions.txt 없음)${C_RESET}"; return 0; }
@@ -484,7 +553,7 @@ print_items() {
   done
 }
 
-usage() { usage_from "${BASH_SOURCE[0]}" 14; }
+usage() { usage_from "${BASH_SOURCE[0]}" 15; }
 
 main() {
   while (($#)); do
@@ -493,6 +562,7 @@ main() {
       -n|--dry-run) DRY_RUN=true ;;
       -l|--list)    LIST_ONLY=true ;;
       --items)      ITEMS_ONLY=true ;;
+      --links)      LINKS_ONLY=true ;;
       -o|--only)    shift; ONLY_KEYS="${1:-}"; [[ -n "$ONLY_KEYS" ]] || die "--only 에 항목이 필요합니다." ;;
       --only=*)     ONLY_KEYS="${1#*=}" ;;
       -h|--help)    usage; exit 0 ;;
@@ -507,6 +577,7 @@ main() {
 
   $LIST_ONLY && { print_list; exit 0; }
   $ITEMS_ONLY && { print_items; exit 0; }
+  $LINKS_ONLY && { print_links; exit $?; }
 
   if [[ -n "$ONLY_KEYS" ]]; then
     select_only_keys "$ONLY_KEYS"

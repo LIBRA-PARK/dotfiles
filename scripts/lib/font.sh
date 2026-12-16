@@ -195,7 +195,7 @@ main() {
   printf '\n%s폰트 설치 완료!%s\n' "$C_BOLD$C_GREEN" "$C_RESET"
   printf '  기본   : %sJetBrainsMono Nerd Font%s\n' "$C_BOLD" "$C_RESET"
   printf '  fallback: %sD2KodingLigature Nerd Font%s\n' "$C_BOLD" "$C_RESET"
-  printf '  터미널/에디터 설정은 README 의 "앱별 설정" 을 참고하세요.\n\n'
+  printf '  앱별 폰트 설정은 assets/fonts/VERSIONS.md 의 "앱별 설정" 을 참고하세요.\n\n'
 }
 
 main "$@"

@@ -1,2 +1,7 @@
 # macOS
 .DS_Store
+
+# 머신별 설정 · 비밀 값 (커밋 전 검사도 막는다)
+*.local
+.env
+.env.*

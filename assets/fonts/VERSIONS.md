@@ -18,6 +18,19 @@ Octicon 아이콘이 두 폰트 모두에 들어 있어, 어느 쪽으로 넘어
 > Nerd Fonts 가 상표 문제로 이름을 바꿔 패치하기 때문입니다.
 > 에디터/터미널 설정에는 `D2KodingLigature Nerd Font` 를 그대로 써야 합니다.
 
+## 앱별 설정
+
+macOS 는 시스템 전역 fallback 설정이 없으므로 앱마다 순서를 지정합니다.
+Ghostty 와 Cursor 는 레포의 설정 파일([`applications/`](../../applications))에 이미 들어 있습니다.
+
+| 앱 | 설정 |
+| -- | ---- |
+| Ghostty | `font-family = JetBrainsMono Nerd Font` 다음 줄에 `font-family = D2KodingLigature Nerd Font` |
+| Cursor | `"editor.fontFamily": "'JetBrainsMono Nerd Font', 'D2KodingLigature Nerd Font', monospace"` |
+| IntelliJ IDEA | Settings → Editor → Font 에서 Font: `JetBrainsMono Nerd Font`, Fallback font: `D2KodingLigature Nerd Font` |
+
+아이콘이 잘려 보이는 앱에서는 `NerdFontMono` 변형을 대신 씁니다. (아래 "왜 이 변형만 커밋했나" 참고)
+
 ## 출처
 
 **Nerd Fonts v3.5.1** — https://github.com/ryanoasis/nerd-fonts/releases/tag/v3.5.1
@@ -49,7 +62,7 @@ e490660ad75e0b152c93b1604c2ea1a4ea675f1b8a3fe0d005b1998568f99f1f  jetbrains-mono
 같은 내용이 `SHA256SUMS` 에도 있습니다. 검증:
 
 ```bash
-cd ~/dotfiles/font && sha256sum -c SHA256SUMS
+cd ~/dotfiles/assets/fonts && shasum -a 256 -c SHA256SUMS
 ```
 
 ## 왜 이 변형만 커밋했나
@@ -67,7 +80,7 @@ Nerd Fonts 는 한 폰트를 여러 변형으로 배포합니다. 전부 넣으�
 D2Coding 은 `Regular` / `Bold` 두 굵기만 배포됩니다 (Italic 없음).
 
 다른 변형이 필요하면 아래 절차로 받아서 해당 디렉토리에 추가하고,
-`install.sh` 를 다시 실행하면 됩니다. (`install.sh` 는 디렉토리의 `.ttf` 를 전부 잡습니다)
+`~/dotfiles/dotfiles.sh font` 를 다시 실행하면 됩니다. (디렉토리의 `.ttf` 를 전부 잡습니다)
 
 ## 업데이트 방법
 
@@ -88,14 +101,14 @@ unzip -o -j D2Coding.zip \
   'D2KodingLigatureNerdFont-Regular.ttf' 'D2KodingLigatureNerdFont-Bold.ttf' \
   'OFL.txt' -d ~/dotfiles/assets/fonts/d2coding
 
-cd ~/dotfiles/font
-sha256sum jetbrains-mono/*.ttf d2coding/*.ttf > SHA256SUMS   # VERSIONS.md 표도 갱신
-bash install.sh                            # 링크는 그대로, 캐시만 갱신된다
+cd ~/dotfiles/assets/fonts
+shasum -a 256 jetbrains-mono/*.ttf d2coding/*.ttf > SHA256SUMS   # VERSIONS.md 표도 갱신
+~/dotfiles/dotfiles.sh font                # ~/Library/Fonts 로 다시 복사
 ```
 
 패밀리명이 바뀌었는지 반드시 확인하세요. 바뀌었다면
 앱별 설정(Ghostty config, Cursor settings.json 등)도 같이 고쳐야 합니다.
 
 ```bash
-fc-scan --format '%{family}\n' ~/dotfiles/assets/fonts/*/*.ttf | sort -u
+fc-scan --format '%{family}\n' ~/dotfiles/assets/fonts/*/*.ttf | sort -u   # brew install fontconfig 필요
 ```

@@ -59,6 +59,7 @@ dispatch() {
 
 show_status() {
   bash "$SETUP_SH" --list
+  bash "$SETUP_SH" --links
   bash "$AI_SH" --list
   bash "$FONT_SH" --list
   bash "$THEME_SH" --list
