@@ -17,9 +17,7 @@ bash scripts/dotfiles.sh theme --list                       # 테마 x 앱 지�
 | --- | --- | :---: | :---: | :---: |
 | [Cursor](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/cursor/app.conf) | `merge-jsonc` | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/cursor/nord.json) | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/cursor/one-dark-pro.json) | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/cursor/tokyo-night-light.json) |
 | [Ghostty](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/ghostty/app.conf) | `link` | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/ghostty/nord.conf) | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/ghostty/one-dark-pro.conf) | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/ghostty/tokyo-night-light.conf) |
-| [MobaXterm](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/mobaxterm/app.conf) | `manual` | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/mobaxterm/nord.mxtcolors) | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/mobaxterm/one-dark-pro.mxtcolors) | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/mobaxterm/tokyo-night-light.mxtcolors) |
-| [Orca](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/orca/app.conf) | `merge-json` | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/orca/nord.json) | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/orca/one-dark-pro.json) | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/orca/tokyo-night-light.json) |
-| [VS Code](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/vscode/app.conf) | `merge-jsonc` | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/vscode/nord.json) | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/vscode/one-dark-pro.json) | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/vscode/tokyo-night-light.json) |
+| [Orca](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/orca/app.conf) | `orca-plugin` | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/orca/nord.json) | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/orca/one-dark-pro.json) | [✓](https://github.com/LIBRA-PARK/dotfiles/blob/main/themes/orca/tokyo-night-light.json) |
 
 앱 이름을 누르면 적용 정보(app.conf), ✓ 를 누르면 테마 파일로 이동합니다. — 는 아직 없는 조합입니다.
 
@@ -38,13 +36,7 @@ themes/
 ├── ghostty/
 │   ├── app.conf
 │   └── nord.conf
-├── mobaxterm/
-│   ├── app.conf
-│   └── nord.mxtcolors
-├── orca/
-│   ├── app.conf
-│   └── nord.json
-└── vscode/
+└── orca/
     ├── app.conf
     └── nord.json
 ```
@@ -63,21 +55,18 @@ themes/
 | -------------- | --------------------------------------------------- |
 | `APP_NAME`     | 표시 이름                                           |
 | `THEME_EXT`    | 테마 파일 확장자                                    |
-| `PLATFORM`     | 적용 가능한 OS (`macos`, `linux`, `windows` 공백 구분) |
 | `APPLY_METHOD` | 적용 방식 (아래 표)                                 |
-| `TARGET`       | 적용 대상 파일 경로. OS 마다 다르면 `$(app_config_dir)` 로 시작 |
-| `JSON_PATH`    | `merge-json` 일 때 병합할 위치 (jq 경로)            |
+| `TARGET`       | 적용 대상 파일 경로. `~/Library/Application Support` 아래면 `$(app_config_dir)` 로 시작 |
 | `NOTE`         | 적용 후 안내 문구                                   |
-| `PROCESS`      | 이 프로세스가 떠 있으면 건너뜀 (`pgrep -f` 정규식, `--force` 로 무시) |
 | `EXT_CLI`      | 에디터 확장 설치에 쓸 CLI (`cursor`, `code`)        |
 | `THEME_EXTENSIONS` | `<테마>=<확장 ID>` 목록. 적용할 때 해당 확장을 설치 |
 
 | `APPLY_METHOD` | 동작                                            | 사용 앱          |
 | -------------- | ----------------------------------------------- | ---------------- |
 | `link`         | 테마 파일을 `TARGET` 에 심볼릭 링크             | Ghostty          |
-| `merge-json`   | 테마 JSON 을 `TARGET` 의 `JSON_PATH` 에 병합 (jq). 바꾸기 전 백업 | Orca |
-| `merge-jsonc`  | 최상위 키를 한 줄씩 바꾸거나 추가. 주석과 나머지 줄은 보존 | Cursor, VS Code |
-| `manual`       | 자동 적용 불가. `NOTE` 안내만 출력              | MobaXterm        |
+| `orca-plugin`  | 테마 파일의 플러그인을 `orca plugin install` 로 설치. 테마 선택은 설정 화면에서 | Orca |
+| `merge-jsonc`  | 최상위 키를 한 줄씩 바꾸거나 추가. 주석과 나머지 줄은 보존 | Cursor          |
+| `manual`       | 자동 적용 불가. `NOTE` 안내만 출력              | (현재 없음)      |
 
 테마 파일은 jq 로 읽으므로 **주석 없는 순수 JSON** 이어야 합니다.
 `merge-jsonc` 대상(settings.json)은 주석이 있어도 됩니다. 값은 한 줄짜리만 지원합니다.
@@ -89,12 +78,10 @@ themes/
   내장 테마에 없는 색(Tokyo Night Light 등)은 테마 파일에 팔레트를 직접 적습니다.
 - **Cursor** — 대상 `settings.json` 이 레포의 `applications/cursor/settings.json` 링크라서
   병합하면 레포 파일이 바뀝니다. 테마 확장은 `applications/cursor/extensions.txt` 에 등록합니다.
-- **VS Code** — Cursor 와 같은 키를 씁니다. 레포에 `applications/vscode/settings.json` 이 아직
-  없어 로컬 파일에만 병합됩니다. 테마 확장은 `applications/vscode/extensions.txt` 에 등록합니다.
-- **Orca** — `orca-data.json` 은 Orca 가 실행 중에 덮어쓰므로 **완전히 종료한 뒤**
-  적용해야 합니다. 실행 중이면 자동으로 건너뜁니다. 값은 Orca 내장 터미널 테마 이름입니다.
-  내장 목록에 One Dark Pro 는 없어 `one-dark-pro` 는 가장 가까운 One Dark 를 씁니다.
-- **MobaXterm** — Windows 전용. `MobaXterm.ini` 의 `[Colors]` 섹션을 교체합니다.
+- **Orca** — 앱 테마는 [공식 플러그인](https://github.com/stablyai/orca-plugins)으로 제공됩니다.
+  테마 파일에는 플러그인 ID(`plugin`)와 설정 화면의 테마 이름(`title`)만 적습니다.
+  적용하면 `orca plugin install` 로 플러그인을 설치하고, **설정 → Appearance** 에서 고를 이름을 알려 줍니다.
+  Orca 가 실행 중이어야 설치됩니다. 테마 선택은 CLI 가 지원하지 않아 직접 고릅니다.
 
 ## 추가하기
 

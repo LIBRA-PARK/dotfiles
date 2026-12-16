@@ -1,4 +1,4 @@
 {
-  "terminalThemeDark": "Tokyo Night Light",
-  "terminalUseSeparateLightTheme": false
+  "plugin": "stablyai.orca-tokyo-night-theme",
+  "title": "Tokyo Night Light"
 }

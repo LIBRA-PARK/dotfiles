@@ -31,7 +31,6 @@ brew "zsh-syntax-highlighting"
 
 # --- 애플리케이션 ---
 cask "cursor"
-cask "visual-studio-code"
 
 # --- 필요하면 주석 해제 ---
 # brew "starship"

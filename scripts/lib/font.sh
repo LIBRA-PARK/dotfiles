@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 #
-# 폰트 설치 (macOS / Linux)
+# 폰트 설치 (macOS)
 #
-#   bash scripts/lib/font.sh              # 홈 폰트 디렉토리로 설치 (macOS: 복사, Linux: 심볼릭 링크)
-#   bash scripts/lib/font.sh --copy       # 링크 대신 복사 (링크를 못 읽는 앱이 있을 때)
-#   bash scripts/lib/font.sh --link       # 복사 대신 심볼릭 링크 (macOS 에서도 링크를 강제)
+#   bash scripts/lib/font.sh              # ~/Library/Fonts 로 복사
+#   bash scripts/lib/font.sh --link       # 복사 대신 심볼릭 링크 (폰트를 인식하지 못할 수 있음)
 #   bash scripts/lib/font.sh --dry-run    # 실제 변경 없이 실행 내용만 출력
 #   bash scripts/lib/font.sh --list       # 레포의 폰트와 현재 설치 상태만 확인
 #   bash scripts/lib/font.sh --uninstall  # 이 스크립트가 설치한 것만 제거
@@ -26,27 +25,10 @@ LIST_ONLY=false
 UNINSTALL=false
 # macOS 는 ~/Library/Fonts 의 심볼릭 링크 폰트를 등록하지 않으므로 기본을 복사로 둔다.
 # (특히 링크 대상이 ~/Documents 처럼 보호된 폴더면 fontd 가 읽지 못해 앱에서 폰트가 안 보인다)
-if [[ "$(uname -s)" == "Darwin" ]]; then
-  USE_COPY=true
-else
-  USE_COPY=false
-fi
+USE_COPY=true
 
-# fontconfig 설정이 링크될 이름. conf.d 는 파일명 순으로 읽히므로 숫자 접두사를 둔다.
-FONTCONF_NAME="10-dotfiles-fonts.conf"
-
-# ------------------------------------------------------------------ OS 판별 --
-
-OS="$(uname -s)"
-
-# 이 OS 에서 사용자 폰트가 놓이는 디렉토리
-target_font_dir() {
-  case "$OS" in
-    Darwin) printf '%s\n' "$HOME/Library/Fonts" ;;
-    Linux)  printf '%s\n' "${XDG_DATA_HOME:-$HOME/.local/share}/fonts" ;;
-    *)      return 1 ;;
-  esac
-}
+# 사용자 폰트가 놓이는 디렉토리
+target_font_dir() { printf '%s\n' "$HOME/Library/Fonts"; }
 
 # ------------------------------------------------------------------ 폰트 목록 --
 
@@ -95,7 +77,7 @@ link_font() {
 
 install_fonts() {
   local dir file count=0
-  dir="$(target_font_dir)" || die "지원하지 않는 OS: $OS (macOS / Linux 만 지원)"
+  dir="$(target_font_dir)"
 
   step "폰트 설치 → $dir"
   run mkdir -p "$dir"
@@ -112,82 +94,17 @@ EOF
   info "$count 개 처리"
 }
 
-# fontconfig 설정 링크 (Linux 전용). macOS 는 fontconfig 를 쓰지 않는다.
-install_fontconfig() {
-  [[ "$OS" == "Linux" ]] || return 0
-
-  local src="$FONT_DIR/fonts.conf"
-  local dst="${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d/$FONTCONF_NAME"
-
-  step "fontconfig fallback 체인"
-
-  if [[ ! -f "$src" ]]; then
-    warn "fonts.conf 없음: $src"
-    return 0
-  fi
-
-  if [[ -L "$dst" && "$(readlink "$dst")" == "$src" ]]; then
-    skip "$dst ${C_DIM}(이미 연결됨)${C_RESET}"
-    return 0
-  fi
-
-  run mkdir -p "$(dirname "$dst")"
-  [[ -e "$dst" || -L "$dst" ]] && run rm -f "$dst"
-  run ln -s "$src" "$dst" || return 1
-  ok "$dst -> $src"
-}
-
 refresh_cache() {
   step "폰트 캐시 갱신"
-
-  if [[ "$OS" == "Linux" ]]; then
-    if has fc-cache; then
-      run fc-cache -f "$(target_font_dir)" || return 1
-      ok "fc-cache 완료"
-    else
-      warn "fc-cache 없음. fontconfig 패키지를 설치하세요."
-    fi
-  else
-    # macOS CoreText 는 ~/Library/Fonts 변경을 자동으로 반영한다.
-    skip "macOS 는 자동 반영 (이미 열려 있던 앱은 재시작 필요)"
-  fi
-}
-
-# 설치 결과 확인. fontconfig 가 실제로 어떤 순서로 폰트를 고르는지 보여준다.
-# fc-match 는 최종 1개만, fc-match -s 는 우선순위 순 전체 목록을 낸다.
-verify() {
-  [[ "$OS" == "Linux" ]] || return 0
-  has fc-match || return 0
-
-  step "확인"
-
-  # 기대: 1순위 JetBrainsMono, 2순위 D2Koding
-  info "${C_BOLD}monospace fallback 순서${C_RESET}"
-  fc-match -s -f '%{family[0]}\n' monospace 2>/dev/null | head -3 | cat -n | sed 's/^/     /'
-
-  local first hangul
-  first="$(fc-match -f '%{family[0]}' 'JetBrainsMono Nerd Font' 2>/dev/null)"
-  # 한글 '가' 를 실제로 그릴 수 있는 폰트가 무엇으로 잡히는지
-  hangul="$(fc-match -f '%{family[0]}' ':charset=AC00:family=JetBrainsMono Nerd Font' 2>/dev/null)"
-
-  if [[ "$first" == "JetBrainsMono Nerd Font" ]]; then
-    ok "영문 → $first"
-  else
-    warn "영문 → $first ${C_DIM}(JetBrainsMono Nerd Font 가 아님)${C_RESET}"
-  fi
-
-  if [[ "$hangul" == "D2KodingLigature Nerd Font" ]]; then
-    ok "한글 → $hangul"
-  else
-    warn "한글 → $hangul ${C_DIM}(D2KodingLigature Nerd Font 가 아님)${C_RESET}"
-  fi
+  # macOS CoreText 는 ~/Library/Fonts 변경을 자동으로 반영한다.
+  skip "자동 반영 (이미 열려 있던 앱은 재시작 필요)"
 }
 
 # ----------------------------------------------------------------- 제거 --
 
 uninstall_fonts() {
   local dir file dst removed=0
-  dir="$(target_font_dir)" || die "지원하지 않는 OS: $OS"
+  dir="$(target_font_dir)"
 
   step "폰트 제거 ← $dir"
 
@@ -207,13 +124,6 @@ uninstall_fonts() {
 $(list_font_files)
 EOF
 
-  if [[ "$OS" == "Linux" ]]; then
-    local conf="${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d/$FONTCONF_NAME"
-    if [[ -L "$conf" && "$(readlink "$conf")" == "$FONT_DIR/fonts.conf" ]]; then
-      run rm -f "$conf" && ok "$FONTCONF_NAME"
-    fi
-  fi
-
   info "$removed 개 제거"
   refresh_cache
 }
@@ -222,7 +132,7 @@ EOF
 
 print_list() {
   local dir file dst mark state
-  dir="$(target_font_dir)" || die "지원하지 않는 OS: $OS"
+  dir="$(target_font_dir)"
 
   printf '%s레포 폰트%s  (%s)\n\n' "$C_BOLD" "$C_RESET" "$FONT_DIR"
 
@@ -246,11 +156,6 @@ $(list_font_files)
 EOF
 
   printf '\n  설치 위치: %s\n' "$dir"
-  if [[ "$OS" == "Linux" ]]; then
-    local conf="${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d/$FONTCONF_NAME"
-    [[ -L "$conf" ]] && printf '  fontconfig: %s %s(링크됨)%s\n' "$conf" "$C_DIM" "$C_RESET" \
-                     || printf '  fontconfig: %s %s(미설치)%s\n' "$conf" "$C_DIM" "$C_RESET"
-  fi
   printf '\n'
 }
 
@@ -272,10 +177,7 @@ main() {
     shift
   done
 
-  case "$OS" in
-    Darwin|Linux) ;;
-    *) die "지원하지 않는 OS: $OS (macOS / Linux 만 지원)" ;;
-  esac
+  [[ "$(uname -s)" == "Darwin" ]] || die "이 스크립트는 macOS 전용입니다. (현재: $(uname -s))"
 
   $LIST_ONLY && { print_list; exit 0; }
 
@@ -288,9 +190,7 @@ main() {
   fi
 
   install_fonts || exit 1
-  install_fontconfig || exit 1
   refresh_cache
-  $DRY_RUN || verify
 
   printf '\n%s폰트 설치 완료!%s\n' "$C_BOLD$C_GREEN" "$C_RESET"
   printf '  기본   : %sJetBrainsMono Nerd Font%s\n' "$C_BOLD" "$C_RESET"

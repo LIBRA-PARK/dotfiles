@@ -3,7 +3,7 @@
 # dotfiles 단일 진입점 (TUI)
 #
 #   bash scripts/dotfiles.sh                     # 메뉴에서 작업 선택
-#   bash scripts/dotfiles.sh setup [옵션]        # OS 별 초기 세팅 (scripts/<os>/setup.sh)
+#   bash scripts/dotfiles.sh setup [옵션]        # macOS 초기 세팅 (scripts/macos/setup.sh)
 #   bash scripts/dotfiles.sh font [옵션]         # 폰트 설치/확인 (scripts/lib/font.sh)
 #   bash scripts/dotfiles.sh theme [테마] [옵션] # 테마 적용 (scripts/lib/theme.sh)
 #   bash scripts/dotfiles.sh themes-index [옵션] # themes/README.md 인덱스 갱신
@@ -21,21 +21,10 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 # shellcheck source=lib/ui.sh
 source "$SCRIPTS_DIR/lib/ui.sh"
 
-# 현재 OS 의 scripts/ 하위 디렉토리 이름 (macos | linux | windows)
-os_dir() {
-  local os
-  os="$(ui_os)"
-  [[ "$os" != "unknown" ]] || return 1
-  printf '%s\n' "$os"
-}
-
 # 명령 이름 → 실행할 스크립트 경로. 없으면 1 을 반환한다.
 script_for() {
-  local os
   case "$1" in
-    setup)
-      os="$(os_dir)" || return 1
-      printf '%s\n' "$SCRIPTS_DIR/$os/setup.sh" ;;
+    setup)        printf '%s\n' "$SCRIPTS_DIR/macos/setup.sh" ;;
     font)         printf '%s\n' "$SCRIPTS_DIR/lib/font.sh" ;;
     theme)        printf '%s\n' "$SCRIPTS_DIR/lib/theme.sh" ;;
     themes-index) printf '%s\n' "$SCRIPTS_DIR/lib/themes-index.sh" ;;
@@ -50,9 +39,6 @@ dispatch() {
   # die 대신 fail 을 쓴다. 메뉴에서 실패해도 메뉴로 돌아올 수 있게.
   if ! script="$(script_for "$cmd")"; then
     fail "알 수 없는 명령: $cmd (--help 참고)"; return 1
-  fi
-  if [[ ! -f "$script" ]]; then
-    fail "아직 이 OS 용 스크립트가 없습니다: ${script#"$DOTFILES_DIR"/}"; return 1
   fi
   bash "$script" "$@"
 }
@@ -75,18 +61,15 @@ MENU=(
 MENU_QUIT="종료"
 
 run_menu() {
-  local labels=() entry choice cmd args i os
+  local labels=() entry choice cmd args i
   for entry in "${MENU[@]}"; do labels+=("${entry%%|*}"); done
-  os="$(os_dir 2>/dev/null || uname -s)"
 
   ui_gum_notice
-  # WSL 안내(common.sh 의 wsl_notice)가 아래 화면 지우기에 바로 사라지지 않게 멈춘다.
-  is_wsl_on_windows_drive && ui_pause "계속하려면 아무 키나 누르세요..."
 
   # 하위 스크립트(setup 의 체크리스트 등)가 끝나면 메뉴로 돌아온다.
   while :; do
     printf '\033[H\033[2J' >/dev/tty
-    ui_title "dotfiles" "$os · ${DOTFILES_DIR/#$HOME/~}"
+    ui_title "dotfiles" "macOS · ${DOTFILES_DIR/#$HOME/~}"
     choice="$(ui_choose "무엇을 할까요?" "${labels[@]}" "$MENU_QUIT")" || break
     [[ "$choice" == "$MENU_QUIT" ]] && break
 
@@ -103,6 +86,7 @@ run_menu() {
 }
 
 main() {
+  [[ "$(uname -s)" == "Darwin" ]] || die "이 저장소는 macOS 전용입니다. (현재: $(uname -s))"
   case "${1:-}" in
     -h|--help) usage_from "${BASH_SOURCE[0]}" 15; exit 0 ;;
     "")

@@ -1,7 +1,6 @@
 // Cursor 키 바인딩 (macOS). 주석 사용 가능
 // 설치 위치: ~/Library/Application Support/Cursor/User/keybindings.json
 //   (scripts/macos/setup.sh 가 심볼릭 링크)
-// 수식키가 OS 마다 달라 Windows 는 keybindings.windows.json 에 따로 둔다.
 // 변경은 저장 즉시 적용된다.
 [
   // ── 사이드바 ──────────────────────────────────────────────────

@@ -6,13 +6,12 @@
 #   bash scripts/lib/theme.sh <테마>                   # 지원하는 모든 앱에 적용
 #   bash scripts/lib/theme.sh <테마> --only cursor,ghostty
 #   bash scripts/lib/theme.sh <테마> --dry-run         # 변경 없이 바뀔 내용만 출력
-#   bash scripts/lib/theme.sh <테마> --force           # 실행 중인 앱도 적용 (Orca 등)
 #   bash scripts/lib/theme.sh --list                   # 테마 x 앱 지원 현황
 #
 # 앱별 적용 방식은 themes/<앱>/app.conf 의 APPLY_METHOD 를 따른다.
 #   link        테마 파일을 TARGET 에 심볼릭 링크
-#   merge-json  jq 로 TARGET 의 JSON_PATH 에 병합 (순수 JSON 대상)
 #   merge-jsonc 최상위 키를 한 줄씩 바꾸거나 추가 (주석 있는 settings.json 대상)
+#   orca-plugin 테마 파일의 Orca 플러그인을 orca CLI 로 설치 (테마 선택은 설정 화면에서)
 #   manual      자동 적용 불가. 안내만 출력
 #
 # macOS 기본 bash 3.2 에서 동작하도록 연관배열/mapfile 등은 쓰지 않는다.
@@ -25,7 +24,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 source "$SCRIPTS_DIR/lib/ui.sh"
 
 BACKUP_SUFFIX="bak.$(date +%Y%m%d%H%M%S)"
-FORCE=false
 ONLY_APPS=""
 
 # ------------------------------------------------------------ 앱 / 테마 목록 --
@@ -40,8 +38,7 @@ theme_apps() {
 
 # app.conf 를 현재 셸에 읽는다. 이전 앱의 값이 남지 않도록 먼저 비운다.
 load_app() {
-  unset APP_NAME THEME_EXT PLATFORM APPLY_METHOD TARGET JSON_PATH NOTE \
-        EXT_CLI THEME_EXTENSIONS PROCESS
+  unset APP_NAME THEME_EXT APPLY_METHOD TARGET NOTE EXT_CLI THEME_EXTENSIONS
   # shellcheck disable=SC1090
   source "$THEMES_DIR/$1/app.conf"
 }
@@ -60,15 +57,8 @@ theme_names() {
   done | sort -u
 }
 
-# 현재 OS 가 app.conf 의 PLATFORM 에 들어 있는지
-platform_ok() { [[ " ${PLATFORM:-} " == *" $(ui_os) "* ]]; }
-
 # --------------------------------------------------------------- 적용 방식 --
 # apply_* 는 0(적용 또는 이미 적용됨), 1(실패), 2(대상이 없어 건너뜀) 를 반환한다.
-
-backup_file() {
-  run cp -p "$1" "$1.$BACKUP_SUFFIX" && info "백업: $1.$BACKUP_SUFFIX"
-}
 
 # 내용을 TARGET 에 쓴다. TARGET 이 레포 파일로의 링크여도 링크를 유지한 채 내용만 바꾼다.
 write_target() {
@@ -101,21 +91,6 @@ apply_link() {
   run mkdir -p "$(dirname "$TARGET")"
   run ln -sfn "$file" "$TARGET" || return 1
   ok "$TARGET -> ${file#"$DOTFILES_DIR"/}"
-}
-
-apply_merge_json() {
-  local file="$1" tmp rc
-  has jq || { warn "jq 가 필요합니다. 설치: $(jq_install_hint)"; return 1; }
-  [[ -f "$TARGET" ]] || { skip "대상 파일 없음 (앱을 한 번 실행한 뒤 다시 시도): $TARGET"; return 2; }
-
-  tmp="$(mktemp)"
-  jq --slurpfile t "$file" "${JSON_PATH:-.} |= (. + \$t[0])" "$TARGET" >"$tmp" \
-    && jq -e . "$tmp" >/dev/null || { rm -f "$tmp"; warn "JSON 병합 실패: $TARGET"; return 1; }
-
-  if ! cmp -s "$tmp" "$TARGET" && ! $DRY_RUN; then backup_file "$TARGET"; fi
-  write_target "$tmp"; rc=$?
-  rm -f "$tmp"
-  return $rc
 }
 
 # jsonc_upsert <파일> <키> <JSON 값>
@@ -181,6 +156,35 @@ apply_merge_jsonc() {
   return $rc
 }
 
+# 테마 파일의 plugin 을 orca CLI 로 설치하고, 설정 화면에서 고를 테마 이름을 알린다.
+apply_orca_plugin() {
+  local file="$1" plugin title
+  has jq || { warn "jq 가 필요합니다. 설치: $(jq_install_hint)"; return 1; }
+  plugin="$(jq -r '.plugin // empty' "$file")"
+  title="$(jq -r '.title // empty' "$file")"
+  [[ -n "$plugin" ]] || { warn "테마 파일에 plugin 이 없습니다: ${file#"$DOTFILES_DIR"/}"; return 1; }
+  has orca || { skip "orca CLI 없음 (Orca 미설치?)"; return 2; }
+
+  if orca plugin list --json 2>/dev/null \
+      | jq -e --arg k "$plugin" '.result.plugins[]? | select(.pluginKey == $k)' >/dev/null; then
+    skip "플러그인 $plugin ${C_DIM}(이미 설치됨)${C_RESET}"
+  elif $DRY_RUN; then
+    run orca plugin install "$plugin"
+  else
+    # Orca 런타임이 떠 있어야 설치된다. 실패하면 CLI 의 마지막 줄로 원인을 보여 준다.
+    local out
+    if out="$(orca plugin install "$plugin" 2>&1)"; then
+      ok "플러그인 설치: $plugin"
+    else
+      warn "플러그인 설치 실패: $plugin ${C_DIM}($(printf '%s\n' "$out" | tail -n 1))${C_RESET}"
+      info "Orca 를 실행한 뒤 다시 시도하세요."
+      return 1
+    fi
+  fi
+  [[ -n "$title" ]] && info "Orca 설정 → Appearance → ${C_BOLD}$title${C_RESET}"
+  return 0
+}
+
 # THEME_EXTENSIONS 에서 이 테마의 확장을 찾아 설치한다.
 install_theme_extension() {
   local theme="$1" pair ext=""
@@ -219,20 +223,11 @@ apply_app() {
     skip "이 앱용 $theme 테마 파일이 아직 없습니다."
     return 0
   fi
-  if ! platform_ok; then
-    skip "이 OS($(ui_os))에서는 적용할 수 없습니다. (지원: $PLATFORM)"
-    return 0
-  fi
-  if [[ -n "${PROCESS:-}" ]] && pgrep -f "$PROCESS" >/dev/null 2>&1 && ! $FORCE; then
-    warn "${APP_NAME} 가 실행 중이라 건너뜁니다. 실행 중에는 앱이 설정 파일을 덮어씁니다."
-    info "앱을 완전히 종료한 뒤: bash scripts/dotfiles.sh theme $theme --only $app"
-    return 0
-  fi
 
   local rc
   case "$APPLY_METHOD" in
     link)        apply_link "$file" ;;
-    merge-json)  apply_merge_json "$file" ;;
+    orca-plugin) apply_orca_plugin "$file" ;;
     merge-jsonc) apply_merge_jsonc "$file" ;;
     manual)
       info "자동 적용을 지원하지 않습니다."
@@ -256,14 +251,13 @@ apply_app() {
 
 print_list() {
   local theme app ext mark
-  printf '%s테마 x 앱%s  %s(✓ 적용 가능 · ✋ 수동 · — 파일 없음 · ✗ 이 OS 미지원)%s\n\n' \
+  printf '%s테마 x 앱%s  %s(✓ 적용 가능 · ✋ 수동 · — 파일 없음)%s\n\n' \
     "$C_BOLD" "$C_RESET" "$C_DIM" "$C_RESET"
   for theme in $(theme_names); do
     printf '  %s%-20s%s' "$C_BOLD" "$theme" "$C_RESET"
     for app in $(theme_apps); do
       load_app "$app"
       if [[ ! -f "$THEMES_DIR/$app/$theme.$THEME_EXT" ]]; then mark="—"
-      elif ! platform_ok; then mark="✗"
       elif [[ "$APPLY_METHOD" == "manual" ]]; then mark="✋"
       else mark="✓"; fi
       printf '  %s %s' "$mark" "$app"
@@ -289,7 +283,7 @@ select_interactive() {
     [[ -f "$THEMES_DIR/$app/$THEME.$THEME_EXT" ]] || continue
     apps+=("$app")
     # 자동 적용 가능한 앱만 기본 선택
-    platform_ok && [[ "$APPLY_METHOD" != "manual" ]] && pre="$pre$app"$'\n'
+    [[ "$APPLY_METHOD" != "manual" ]] && pre="$pre$app"$'\n'
   done
   ((${#apps[@]} > 0)) || { warn "$THEME 테마 파일이 있는 앱이 없습니다."; return 1; }
 
@@ -306,7 +300,6 @@ main() {
     case "$1" in
       -l|--list)    list_only=true ;;
       -n|--dry-run) DRY_RUN=true ;;
-      -f|--force)   FORCE=true ;;
       -o|--only)    shift; ONLY_APPS="${1:-}"; [[ -n "$ONLY_APPS" ]] || die "--only 에 앱이 필요합니다." ;;
       --only=*)     ONLY_APPS="${1#*=}" ;;
       -h|--help)    usage; exit 0 ;;

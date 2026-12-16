@@ -1,4 +1,4 @@
 {
-  "terminalThemeDark": "One Dark",
-  "terminalUseSeparateLightTheme": false
+  "plugin": "stablyai.orca-one-dark-pro-theme",
+  "title": "One Dark Pro"
 }

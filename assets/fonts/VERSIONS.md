@@ -17,7 +17,6 @@ Octicon 아이콘이 두 폰트 모두에 들어 있어, 어느 쪽으로 넘어
 > ⚠️ 패치본의 실제 패밀리명은 **`D2Koding`** 입니다 (`D2Coding` 아님).
 > Nerd Fonts 가 상표 문제로 이름을 바꿔 패치하기 때문입니다.
 > 에디터/터미널 설정에는 `D2KodingLigature Nerd Font` 를 그대로 써야 합니다.
-> Linux 는 `fonts.conf` 에 `D2Coding` → `D2KodingLigature Nerd Font` 별칭을 넣어 뒀습니다.
 
 ## 출처
 
@@ -94,8 +93,8 @@ sha256sum jetbrains-mono/*.ttf d2coding/*.ttf > SHA256SUMS   # VERSIONS.md 표�
 bash install.sh                            # 링크는 그대로, 캐시만 갱신된다
 ```
 
-패밀리명이 바뀌었는지 반드시 확인하세요. 바뀌었다면 `fonts.conf` 와
-아래 앱별 설정도 같이 고쳐야 합니다.
+패밀리명이 바뀌었는지 반드시 확인하세요. 바뀌었다면
+앱별 설정(Ghostty config, Cursor settings.json 등)도 같이 고쳐야 합니다.
 
 ```bash
 fc-scan --format '%{family}\n' ~/dotfiles/assets/fonts/*/*.ttf | sort -u

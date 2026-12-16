@@ -407,7 +407,7 @@ install_sdkman() {
   ok "설치 완료 (새 셸에서 'sdk version' 으로 확인)"
 }
 
-# 폰트는 macOS/Linux 공용이라 scripts/lib/font.sh 에 로직을 두고 여기서는 위임만 한다.
+# 폰트 로직은 scripts/lib/font.sh 에 두고 여기서는 위임만 한다.
 install_font() {
   local script="$SCRIPTS_DIR/lib/font.sh"
 
@@ -434,32 +434,21 @@ install_dotfiles() {
   link "shell/aliases.zsh"       "$HOME/.config/zsh/aliases.zsh"
   link "ghostty/config"          "$HOME/.config/ghostty/config"
   link "claude/statusline.sh"    "$HOME/.claude/statusline-command.sh"
-  # keybindings 는 OS 마다 수식키가 달라(macOS cmd ↔ Windows ctrl) 파일을 따로 둔다.
   link "cursor/settings.json"          "$app_support/Cursor/User/settings.json"
   link "cursor/keybindings.macos.json" "$app_support/Cursor/User/keybindings.json"
-  link "vscode/settings.json"          "$app_support/Code/User/settings.json"
-  link "vscode/keybindings.macos.json" "$app_support/Code/User/keybindings.json"
 
-  local editor list ext
-  for editor in code cursor; do
-    if [[ "$editor" == "code" ]]; then
-      list="$APPS_DIR/vscode/extensions.txt"
-    else
-      list="$APPS_DIR/cursor/extensions.txt"
-    fi
+  local list="$APPS_DIR/cursor/extensions.txt" ext
+  [[ -f "$list" ]] || { skip "cursor ${C_DIM}(extensions.txt 없음)${C_RESET}"; return 0; }
+  if ! has cursor; then
+    warn "cursor CLI 없음. Cursor 에서 'Shell Command: Install 'cursor' command' 를 먼저 실행하세요."
+    return 0
+  fi
 
-    [[ -f "$list" ]] || { skip "$editor ${C_DIM}(extensions.txt 없음)${C_RESET}"; continue; }
-    if ! has "$editor"; then
-      warn "$editor CLI 없음. 에디터에서 'Shell Command: Install ... command' 를 먼저 실행하세요."
-      continue
-    fi
-
-    while read -r ext; do
-      [[ -n "$ext" && "$ext" != \#* ]] || continue
-      run "$editor" --install-extension "$ext" --force
-    done <"$list"
-    ok "$editor 확장 설치 완료"
-  done
+  while read -r ext; do
+    [[ -n "$ext" && "$ext" != \#* ]] || continue
+    run cursor --install-extension "$ext" --force
+  done <"$list"
+  ok "cursor 확장 설치 완료"
 }
 
 install_shell() {

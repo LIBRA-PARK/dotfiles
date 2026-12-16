@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# SSH 호스트 등록과 SFTP 설정 (macOS / Linux / Windows Git Bash)
+# SSH 호스트 등록과 SFTP 설정 (macOS)
 #
 #   bash scripts/lib/ssh.sh                   # 메뉴에서 작업 선택
 #   bash scripts/lib/ssh.sh add               # 호스트 등록: 연결 확인 → 키 등록 → ~/.ssh/config 에 추가
@@ -71,7 +71,6 @@ valid_user() { [[ "$1" =~ ^[A-Za-z0-9_][A-Za-z0-9._@-]*$ ]]; }
 valid_port() { [[ "$1" =~ ^[0-9]+$ ]] && ((10#$1 >= 1 && 10#$1 <= 65535)); }
 
 # 사용자 기본값으로 제안할 로컬 계정 이름. 서버 계정으로 쓸 수 없는 모양이면 비운다.
-# (Windows 의 Entra 계정은 "AzureAD+홍길동(Hong)" 처럼 나와 valid_user 를 통과하지 못한다)
 default_user() {
   local u
   u="$(id -un 2>/dev/null)" && valid_user "$u" && printf '%s\n' "$u"
@@ -355,7 +354,7 @@ choose_key() {
 }
 
 # 서버의 authorized_keys 에 공개 키를 넣는다. 이미 있으면 다시 넣지 않는다.
-# ssh-copy-id 는 Git for Windows 에 없을 수 있어 같은 일을 직접 한다.
+# ssh-copy-id 대신 같은 일을 직접 해 중복 등록을 막는다.
 # shellcheck disable=SC2016  # 서버에서 펼쳐져야 하는 변수다
 REMOTE_ADD_KEY='umask 077; mkdir -p ~/.ssh && touch ~/.ssh/authorized_keys && k=$(cat) && { grep -qxF "$k" ~/.ssh/authorized_keys || printf "%s\n" "$k" >> ~/.ssh/authorized_keys; }'
 
@@ -566,11 +565,6 @@ json_str() {
   printf '"%s"' "${s//\"/\\\"}"
 }
 
-# 에디터 확장(Node.js)이 읽을 수 있는 경로로 바꾼다. Git Bash 의 /c/Users/... 는 C:/Users/... 로.
-native_path() {
-  if [[ "$(ui_os)" == "windows" ]] && has cygpath; then cygpath -m "$1"; else printf '%s\n' "$1"; fi
-}
-
 valid_remote_path() { [[ "$1" == /* && "$1" != *'"'* && "$1" != *$'\n'* ]]; }
 valid_dir()         { [[ -d "$(expand_home "$1")" ]]; }
 
@@ -626,7 +620,7 @@ cmd_sftp() {
   \"username\": $(json_str "$user"),"
   if [[ -n "$key" ]]; then
     json+="
-  \"privateKeyPath\": $(json_str "$(native_path "$key")"),"
+  \"privateKeyPath\": $(json_str "$key"),"
     key_encrypted "$key" && json+="
   \"passphrase\": true,"
   fi

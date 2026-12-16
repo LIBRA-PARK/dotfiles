@@ -1,9 +1,7 @@
 {
   // Cursor 설정 (VS Code 와 같은 settings.json 형식. 주석 사용 가능)
-  // 설치 위치: macOS   ~/Library/Application Support/Cursor/User/settings.json
-  //            Windows %APPDATA%\Cursor\User\settings.json
-  //   (scripts/<os>/setup.sh 가 심볼릭 링크)
-  // macOS 와 Windows 가 같이 쓰는 파일이므로 OS 에 묶인 절대 경로는 넣지 않는다.
+  // 설치 위치: ~/Library/Application Support/Cursor/User/settings.json
+  //   (scripts/macos/setup.sh 가 심볼릭 링크)
   // 설정 변경은 저장 즉시 적용된다.
 
   // ── 테마 ───────────────────────────────────────────────────────
@@ -16,7 +14,7 @@
   "workbench.iconTheme": "material-icon-theme",
 
   // ── 폰트 ───────────────────────────────────────────────────────
-  // 레포 폰트 정책(assets/fonts/fonts.conf, scripts/lib/font.sh)과 동일한 fallback 체인을 쓴다.
+  // 레포 폰트 정책(scripts/lib/font.sh)과 동일한 fallback 체인을 쓴다.
   // 1순위: JetBrainsMono Nerd Font      (영문 + Nerd 아이콘, 한글 없음)
   // 2순위: D2KodingLigature Nerd Font   (한글 + Nerd 아이콘)
   // 설치: bash scripts/dotfiles.sh font

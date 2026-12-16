@@ -1,4 +1,4 @@
 {
-  "terminalThemeDark": "Nord",
-  "terminalUseSeparateLightTheme": false
+  "plugin": "stablyai.orca-nord-theme",
+  "title": "Nord"
 }

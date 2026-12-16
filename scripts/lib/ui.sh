@@ -12,7 +12,7 @@
 #   ui_pause    [안내문]                        아무 키 대기
 #
 # gum(https://github.com/charmbracelet/gum)이 있으면 gum 으로 그리고,
-# 없으면 경고와 OS 별 설치 방법을 한 번 보여준 뒤 순수 bash TUI 로 그린다.
+# 없으면 경고와 설치 방법을 한 번 보여준 뒤 순수 bash TUI 로 그린다.
 # 새 머신에서는 gum 을 설치할 Homebrew 조차 없으므로 fallback 은 꼭 필요하다.
 #
 # 취소(esc, q, ctrl+c)하면 고르기 함수는 1 을 반환한다.
@@ -35,58 +35,9 @@ use_gum() { [[ "${DOTFILES_NO_GUM:-}" != "1" ]] && has gum; }
 
 # --------------------------------------------------------------- gum 안내 --
 
-# 현재 OS 이름: macos | linux | windows | unknown
-ui_os() {
-  case "$(uname -s)" in
-    Darwin)                     printf 'macos\n' ;;
-    Linux)                      printf 'linux\n' ;;
-    MINGW*|MSYS*|CYGWIN*)       printf 'windows\n' ;;
-    *)                          printf 'unknown\n' ;;
-  esac
-}
-
-# OS(와 Linux 배포판의 패키지 매니저)에 맞는 gum 설치 명령을 출력한다.
+# gum 설치 명령을 출력한다.
 gum_install_hint() {
-  case "$(ui_os)" in
-    macos)
-      printf '  brew install gum\n' ;;
-    linux)
-      if has apt-get; then
-        cat <<'EOF'
-  # Debian / Ubuntu (Charm 공식 apt 저장소)
-  sudo mkdir -p /etc/apt/keyrings
-  curl -fsSL https://repo.charm.sh/apt/gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/charm.gpg
-  echo "deb [signed-by=/etc/apt/keyrings/charm.gpg] https://repo.charm.sh/apt/ * *" \
-    | sudo tee /etc/apt/sources.list.d/charm.list
-  sudo apt update && sudo apt install gum
-EOF
-      elif has dnf || has yum; then
-        cat <<'EOF'
-  # Fedora / RHEL (Charm 공식 yum 저장소)
-  echo '[charm]
-  name=Charm
-  baseurl=https://repo.charm.sh/yum/
-  enabled=1
-  gpgcheck=1
-  gpgkey=https://repo.charm.sh/yum/gpg.key' | sudo tee /etc/yum.repos.d/charm.repo
-  sudo rpm --import https://repo.charm.sh/yum/gpg.key
-  sudo dnf install gum
-EOF
-      elif has pacman; then
-        printf '  sudo pacman -S gum          # Arch\n'
-      elif has apk; then
-        printf '  sudo apk add gum            # Alpine\n'
-      else
-        printf '  brew install gum            # Homebrew on Linux\n'
-        printf '  go install github.com/charmbracelet/gum@latest\n'
-      fi ;;
-    windows)
-      printf '  winget install charmbracelet.gum   # 또는\n'
-      printf '  scoop install charm-gum\n'
-      printf '  (설치 후 Git Bash 를 새로 열어야 PATH 에 잡힙니다)\n' ;;
-    *)
-      printf '  go install github.com/charmbracelet/gum@latest\n' ;;
-  esac
+  printf '  brew install gum\n'
   printf '\n  다른 방법: https://github.com/charmbracelet/gum#installation\n'
 }
 
@@ -101,7 +52,7 @@ ui_gum_notice() {
   {
     printf '\n %s⚠ Warning%s  gum 이 설치돼 있지 않습니다.\n' "$C_BOLD$C_YELLOW" "$C_RESET"
     printf '   %s기본 TUI 로 계속합니다. gum 을 설치하면 더 보기 좋은 화면으로 바뀝니다.%s\n\n' "$C_DIM" "$C_RESET"
-    printf ' %s설치 방법 (%s)%s\n' "$C_BOLD" "$(ui_os)" "$C_RESET"
+    printf ' %s설치 방법%s\n' "$C_BOLD" "$C_RESET"
     gum_install_hint
     printf '\n'
   } >/dev/tty

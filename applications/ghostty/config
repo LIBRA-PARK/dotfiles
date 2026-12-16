@@ -15,7 +15,7 @@ config-file = ?~/.config/ghostty/theme.conf
 # ── 폰트 ─────────────────────────────────────────────────────────
 # 목록 확인: ghostty +list-fonts
 # font-family 를 여러 줄 쓰면 위에서부터 fallback 체인이 된다.
-# 레포 폰트 정책(assets/fonts/fonts.conf, scripts/lib/font.sh)과 동일한 체인을 쓴다.
+# 레포 폰트 정책(scripts/lib/font.sh)과 동일한 체인을 쓴다.
 # 1순위: JetBrainsMono Nerd Font      (영문 + Nerd 아이콘, 한글 없음)
 # 2순위: D2KodingLigature Nerd Font   (한글 + Nerd 아이콘)
 # 설치: bash scripts/dotfiles.sh font
