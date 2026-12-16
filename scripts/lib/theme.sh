@@ -7,6 +7,8 @@
 #   bash scripts/lib/theme.sh <테마> --only cursor,ghostty
 #   bash scripts/lib/theme.sh <테마> --dry-run         # 변경 없이 바뀔 내용만 출력
 #   bash scripts/lib/theme.sh --list                   # 테마 x 앱 지원 현황
+#   bash scripts/lib/theme.sh --names                  # 테마 이름만 한 줄씩 (dotfiles.sh 용)
+#   bash scripts/lib/theme.sh --apps <테마>            # 그 테마가 있는 앱을 key|이름|적용 방식 으로 (dotfiles.sh 용)
 #
 # 앱별 적용 방식은 themes/<앱>/app.conf 의 APPLY_METHOD 를 따른다.
 #   link        테마 파일을 TARGET 에 심볼릭 링크
@@ -269,13 +271,22 @@ print_list() {
 
 # -------------------------------------------------------------------- main --
 
-usage() { usage_from "${BASH_SOURCE[0]}" 18; }
+print_apps_for() {
+  local app
+  for app in $(theme_apps); do
+    load_app "$app"
+    [[ -f "$THEMES_DIR/$app/$1.$THEME_EXT" ]] || continue
+    printf '%s|%s|%s\n' "$app" "${APP_NAME:-$app}" "$APPLY_METHOD"
+  done
+}
+
+usage() { usage_from "${BASH_SOURCE[0]}" 20; }
 
 # 테마와 앱을 TUI 로 고른다. THEME, ONLY_APPS 를 채운다. 취소하면 1.
 select_interactive() {
   local apps=() app pre="" picked
-  ui_gum_notice
-  ui_title "테마 적용" "themes/ 의 테마를 각 앱에 적용합니다"
+  # 키를 누를 때마다 화면 전체를 다시 그린다. (ui.sh 의 UI_SCREEN)
+  local UI_SCREEN='ui_title "테마 적용" "themes/ 의 테마를 각 앱에 적용합니다"'
   THEME="$(ui_choose "테마" $(theme_names))" || return 1
 
   for app in $(theme_apps); do
@@ -290,6 +301,8 @@ select_interactive() {
   picked="$(ui_choose_multi "적용할 앱" "$pre" "${apps[@]}")" || return 1
   [[ -n "$picked" ]] || return 1
   ONLY_APPS="$(printf '%s' "$picked" | paste -sd, -)"
+  printf '\033[H\033[2J' >/dev/tty
+  eval "$UI_SCREEN"
   ui_confirm "$THEME 테마를 적용할까요? ($ONLY_APPS)"
 }
 
@@ -299,6 +312,8 @@ main() {
   while (($#)); do
     case "$1" in
       -l|--list)    list_only=true ;;
+      --names)      theme_names; exit 0 ;;
+      --apps)       shift; [[ -n "${1:-}" ]] || die "--apps 에 테마가 필요합니다."; print_apps_for "$1"; exit 0 ;;
       -n|--dry-run) DRY_RUN=true ;;
       -o|--only)    shift; ONLY_APPS="${1:-}"; [[ -n "$ONLY_APPS" ]] || die "--only 에 앱이 필요합니다." ;;
       --only=*)     ONLY_APPS="${1#*=}" ;;

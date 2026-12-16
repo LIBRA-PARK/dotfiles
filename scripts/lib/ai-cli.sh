@@ -7,6 +7,7 @@
 #   bash scripts/lib/ai-cli.sh --update           # 이미 있어도 설치 스크립트를 다시 실행 (claude, codex)
 #   bash scripts/lib/ai-cli.sh --dry-run          # 실제 변경 없이 실행 내용만 출력
 #   bash scripts/lib/ai-cli.sh --list             # 항목과 현재 설치 상태만 확인
+#   bash scripts/lib/ai-cli.sh --items            # key|라벨|설치됨(1/0) 으로 출력 (dotfiles.sh 용)
 #
 # 각 CLI 의 공식 설치 스크립트를 내려받아 실행한다. 셋 다 ~/.local/bin 에 설치된다.
 # 여러 번 실행해도 안전(idempotent)합니다. 이미 설치된 CLI 는 건너뜁니다.
@@ -125,13 +126,22 @@ print_list() {
   printf '\n  --only 로 항목을 지정할 수 있습니다. 예) --only claude,codex\n\n'
 }
 
-usage() { usage_from "${BASH_SOURCE[0]}" 14; }
+print_items() {
+  local entry inst
+  for entry in "${ITEMS[@]}"; do
+    inst=0; installed_path "$(item_field "$entry" 3)" >/dev/null && inst=1
+    printf '%s|%s|%s\n' "$(item_field "$entry" 1)" "$(item_field "$entry" 2)" "$inst"
+  done
+}
+
+usage() { usage_from "${BASH_SOURCE[0]}" 15; }
 
 main() {
   while (($#)); do
     case "$1" in
       -n|--dry-run) DRY_RUN=true ;;
       -l|--list)    LIST_ONLY=true ;;
+      --items)      print_items; exit 0 ;;
       -u|--update)  UPDATE=true ;;
       -o|--only)    shift; ONLY_KEYS="${1:-}"; [[ -n "$ONLY_KEYS" ]] || die "--only 에 항목이 필요합니다." ;;
       --only=*)     ONLY_KEYS="${1#*=}" ;;

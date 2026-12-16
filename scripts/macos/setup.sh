@@ -7,6 +7,7 @@
 #   bash scripts/macos/setup.sh --only brew,node
 #   bash scripts/macos/setup.sh --dry-run       # 실제 변경 없이 실행 내용만 출력
 #   bash scripts/macos/setup.sh --list          # 설치 항목과 현재 상태만 확인
+#   bash scripts/macos/setup.sh --items         # 항목을 key|라벨|설명|설치됨(1/0) 으로 출력 (dotfiles.sh 용)
 #
 # 모든 항목은 여러 번 실행해도 안전(idempotent)합니다.
 # macOS 기본 bash 3.2 에서 동작하도록 연관배열/mapfile 등은 쓰지 않습니다.
@@ -23,6 +24,7 @@ BREW_PREFIX=""
 
 ASSUME_YES=false
 LIST_ONLY=false
+ITEMS_ONLY=false
 ONLY_KEYS=""
 
 # 원격 설치 스크립트를 내려받아 실행한다.
@@ -130,7 +132,7 @@ select_only_keys() {
 
 # -------------------------------------------------------------------- TUI --
 
-# 체크리스트에 보일 한 줄. ui_choose_multi 는 쉼표를 구분자로 쓰므로 설명의 쉼표는 바꾼다.
+# 체크리스트에 보일 한 줄. 설명의 쉼표는 · 로 바꿔 목록을 읽기 쉽게 한다.
 item_display() {
   local i="$1" desc state=""
   desc="${ITEM_DESCS[$i]//, / · }"
@@ -147,9 +149,8 @@ select_interactive() {
     [[ "${SELECTED[$i]}" == "1" ]] && preselected="$preselected${displays[$i]}"$'\n'
   done
 
-  ui_gum_notice
-  printf '\033[H\033[2J' >/dev/tty
-  ui_title "macOS 초기 세팅" "설치할 항목을 고르세요 · 설치된 항목은 기본 해제"
+  # 키를 누를 때마다 화면 전체를 다시 그린다. (ui.sh 의 UI_SCREEN)
+  local UI_SCREEN='ui_title "macOS 초기 세팅" "설치할 항목을 고르세요 · 설치된 항목은 기본 해제"'
   picked="$(ui_choose_multi "설치 항목" "$preselected" "${displays[@]}")" || return 1
 
   for ((i = 0; i < ${#ITEM_KEYS[@]}; i++)); do
@@ -333,12 +334,15 @@ install_node() {
 }
 
 # AI CLI 는 scripts/lib/ai-cli.sh 에 로직을 두고 여기서는 위임만 한다.
+# dotfiles.sh 에서 고른 세부 항목은 환경변수로 받는다.
+#   DOTFILES_AI_ONLY=claude,codex   DOTFILES_AI_UPDATE=true
 install_ai() {
-  if $DRY_RUN; then
-    bash "$SCRIPTS_DIR/lib/ai-cli.sh" --dry-run
-  else
-    bash "$SCRIPTS_DIR/lib/ai-cli.sh"
-  fi
+  local args=()
+  $DRY_RUN && args+=(--dry-run)
+  [[ -n "${DOTFILES_AI_ONLY:-}" ]] && args+=(--only "$DOTFILES_AI_ONLY")
+  [[ "${DOTFILES_AI_UPDATE:-}" == "true" ]] && args+=(--update)
+  # bash 3.2 는 빈 배열 전개를 오류로 보므로 비어 있으면 아무것도 넘기지 않는다.
+  bash "$SCRIPTS_DIR/lib/ai-cli.sh" ${args[@]+"${args[@]}"}
 }
 
 install_herdr() {
@@ -520,7 +524,15 @@ print_list() {
   printf '  --only 로 항목을 직접 지정할 수 있습니다. 예) --only homebrew,node,ai\n\n'
 }
 
-usage() { usage_from "${BASH_SOURCE[0]}" 15; }
+print_items() {
+  local i inst
+  for ((i = 0; i < ${#ITEM_KEYS[@]}; i++)); do
+    inst=0; item_installed "${ITEM_KEYS[$i]}" && inst=1
+    printf '%s|%s|%s|%s\n' "${ITEM_KEYS[$i]}" "${ITEM_LABELS[$i]}" "${ITEM_DESCS[$i]}" "$inst"
+  done
+}
+
+usage() { usage_from "${BASH_SOURCE[0]}" 14; }
 
 main() {
   while (($#)); do
@@ -528,6 +540,7 @@ main() {
       -a|--all)     ASSUME_YES=true ;;
       -n|--dry-run) DRY_RUN=true ;;
       -l|--list)    LIST_ONLY=true ;;
+      --items)      ITEMS_ONLY=true ;;
       -o|--only)    shift; ONLY_KEYS="${1:-}"; [[ -n "$ONLY_KEYS" ]] || die "--only 에 항목이 필요합니다." ;;
       --only=*)     ONLY_KEYS="${1#*=}" ;;
       -h|--help)    usage; exit 0 ;;
@@ -541,6 +554,7 @@ main() {
   parse_items
 
   $LIST_ONLY && { print_list; exit 0; }
+  $ITEMS_ONLY && { print_items; exit 0; }
 
   if [[ -n "$ONLY_KEYS" ]]; then
     select_only_keys "$ONLY_KEYS"
@@ -586,13 +600,21 @@ main() {
   done
 
   step "요약"
-  [[ -n "$done_list" ]] && ok "완료:$done_list"
+  if $DRY_RUN; then
+    [[ -n "$done_list" ]] && ok "실행 예정:$done_list"
+  else
+    [[ -n "$done_list" ]] && ok "완료:$done_list"
+  fi
   if [[ -n "$fail_list" ]]; then
     fail "실패:$fail_list"
     warn "실패한 항목만 다시 시도: --only $(printf '%s' "${fail_list# }" | tr ' ' ',')"
   fi
 
-  printf '\n%s세팅 완료!%s 새 터미널을 열어 확인하세요.\n\n' "$C_BOLD$C_GREEN" "$C_RESET"
+  if $DRY_RUN; then
+    printf '\n%s미리보기 끝.%s 실제로는 아무것도 바뀌지 않았습니다.\n\n' "$C_BOLD" "$C_RESET"
+  else
+    printf '\n%s세팅 완료!%s 새 터미널을 열어 확인하세요.\n\n' "$C_BOLD$C_GREEN" "$C_RESET"
+  fi
   [[ -z "$fail_list" ]]
 }
 

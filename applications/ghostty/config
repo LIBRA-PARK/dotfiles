@@ -18,7 +18,7 @@ config-file = ?~/.config/ghostty/theme.conf
 # 레포 폰트 정책(scripts/lib/font.sh)과 동일한 체인을 쓴다.
 # 1순위: JetBrainsMono Nerd Font      (영문 + Nerd 아이콘, 한글 없음)
 # 2순위: D2KodingLigature Nerd Font   (한글 + Nerd 아이콘)
-# 설치: bash scripts/dotfiles.sh font
+# 설치: ./dotfiles.sh font
 font-family = JetBrainsMono Nerd Font
 font-family = D2KodingLigature Nerd Font
 font-style = Regular

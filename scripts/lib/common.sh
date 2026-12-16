@@ -33,7 +33,7 @@ else
   C_BLUE=""; C_GREEN=""; C_YELLOW=""; C_RED=""; C_CYAN=""
 fi
 
-step()  { printf '\n%s==> %s%s\n' "$C_BOLD$C_BLUE" "$*" "$C_RESET"; }
+step()  { printf '\n %s◆%s %s%s%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD" "$*" "$C_RESET"; }
 info()  { printf '    %s\n' "$*"; }
 ok()    { printf '    %s✓%s %s\n' "$C_GREEN" "$C_RESET" "$*"; }
 skip()  { printf '    %s-%s %s\n' "$C_DIM" "$C_RESET" "$*"; }

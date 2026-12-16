@@ -4,13 +4,52 @@
 
 macOS 개발 도구별 설정 파일을 한 곳에서 관리하기 위한 저장소입니다.
 
+## Quick start
+
+```bash
+git clone git@github.com:LIBRA-PARK/dotfiles.git ~/dotfiles
+~/dotfiles/dotfiles.sh
+```
+
+실행하면 TUI 가 차례로 묻고, 고른 대로 설치·설정합니다. 명령어를 외울 필요가 없습니다.
+
+1. **무엇을 설정할까요?** — 설치 항목과 테마 적용 중에서 고릅니다.
+   아직 설치되지 않은 항목이 미리 골라져 있고, 설치된 항목에는 `[설치됨]` 이 붙습니다.
+2. **세부 선택** — 고른 항목에 따라 더 묻습니다.
+   AI CLI 는 Claude Code / Codex / Antigravity 중 무엇을, 테마는 어떤 테마를 어느 앱에 적용할지 고릅니다.
+3. **실행 방식** — 바로 실행하거나, 실행할 명령만 보여 주는 미리보기를 고릅니다.
+4. **확인** — 고른 내용과 주의할 점(비밀번호 입력, 바뀌는 macOS 설정, 백업)을 보여 주고 한 번 더 묻습니다.
+
+끝나면 항목별 결과를 보여 주고 처음 화면으로 돌아갑니다. 처음 화면에서는 설치 상태 보기도 고를 수 있습니다.
+`↑`/`↓` 이동, `space` 선택, `enter` 확인, `esc`/`q` 취소입니다. 움직일 때마다 화면을 맨 위부터 다시 그립니다.
+
+> 설정 파일은 이 레포 폴더를 가리키는 심볼릭 링크로 연결됩니다. 레포를 옮기거나 지우면 링크가 깨지므로
+> `~/dotfiles` 처럼 계속 둘 위치에 clone 한 뒤 실행하세요.
+
+### 명령으로 직접 실행
+
+TUI 없이 필요한 작업만 바로 실행할 수도 있습니다. 옵션은 하위 스크립트에 그대로 넘어갑니다.
+
+```bash
+~/dotfiles/dotfiles.sh status               # 설치 상태 한눈에 보기
+~/dotfiles/dotfiles.sh setup [옵션]         # 초기 세팅 체크리스트
+~/dotfiles/dotfiles.sh ai [옵션]            # Claude Code · Codex · Antigravity CLI 설치
+~/dotfiles/dotfiles.sh font [옵션]          # 폰트 설치/확인
+~/dotfiles/dotfiles.sh theme [테마] [옵션]  # 테마 적용 (themes/README.md 참고)
+~/dotfiles/dotfiles.sh themes-index         # themes/README.md 인덱스 갱신
+~/dotfiles/dotfiles.sh --help
+```
+
+하위 스크립트(`scripts/lib/*.sh`, `scripts/macos/setup.sh`)는 단독으로 실행해도 됩니다.
+
 ## Structure
 
-루트는 세 가지 역할로 나눕니다. **데이터**(applications, assets, themes)는 읽히기만 하고,
-**실행**은 모두 scripts 에서 합니다.
+루트는 역할별로 나눕니다. **데이터**(applications, assets, themes)는 읽히기만 하고,
+**실행**은 루트의 `dotfiles.sh` 에서 시작해 scripts 의 스크립트를 부릅니다.
 
 ```
 dotfiles/
+├── dotfiles.sh     # 단일 진입점 (TUI 마법사)
 ├── applications/   # 앱별 설정 파일 (홈에 심볼릭 링크되는 원본)
 │   ├── claude/       # Claude Code statusline
 │   ├── cursor/       # Cursor settings.json, keybindings.macos.json, extensions.txt
@@ -22,37 +61,22 @@ dotfiles/
 ├── assets/
 │   └── fonts/        # 코딩 폰트 (JetBrains Mono + D2Coding, Nerd Font 패치본)
 ├── themes/         # 앱별 테마 값 (themes/README.md 참고)
-└── scripts/        # 실행 스크립트
-    ├── dotfiles.sh   # 단일 진입점 (TUI 메뉴)
-    ├── lib/          # 공용 헬퍼(common.sh), TUI(ui.sh), OS 무관 작업 (font, theme, themes-index, ssh)
+└── scripts/        # dotfiles.sh 가 부르는 스크립트
+    ├── lib/          # 공용 헬퍼(common.sh), TUI(ui.sh), 작업별 스크립트 (ai-cli, font, theme, themes-index)
     └── macos/        # macOS 초기 세팅 (setup.sh)
 ```
 
-## Usage
+#### TUI
 
-모든 작업은 `scripts/dotfiles.sh` 한 곳에서 시작합니다.
+TUI 는 외부 도구 없이 순수 bash 로 그립니다. 새 Mac 에는 Homebrew 조차 없으므로
+아무것도 설치하지 않은 상태에서 바로 동작해야 하기 때문입니다.
 
-```bash
-git clone git@github.com:LIBRA-PARK/dotfiles.git ~/dotfiles
-bash ~/dotfiles/scripts/dotfiles.sh                  # TUI 메뉴
-bash ~/dotfiles/scripts/dotfiles.sh setup [옵션]     # macOS 초기 세팅
-bash ~/dotfiles/scripts/dotfiles.sh font [옵션]      # 폰트 설치/확인
-bash ~/dotfiles/scripts/dotfiles.sh ai [옵션]        # Claude Code · Codex · Antigravity CLI 설치
-bash ~/dotfiles/scripts/dotfiles.sh theme [테마]     # 테마 적용 (themes/README.md 참고)
-bash ~/dotfiles/scripts/dotfiles.sh themes-index     # themes/README.md 인덱스 갱신
-bash ~/dotfiles/scripts/dotfiles.sh ssh [명령]       # SSH 호스트 등록, 헬스체크, SFTP 설정
-```
+- 첫 화면은 ASCII 아트 로고와 설치 현황(설치됨 / 남음)을 보여 줍니다. 창이 좁으면 한 줄 제목으로 바뀝니다.
+- 단계 화면은 둥근 테두리 제목 박스와 진행 표시줄(`● 항목 ── ◉ 세부 선택 ── ○ 확인`)로 지금 위치를 알려 줍니다.
+- 목록은 `❯` 커서, 선택 `◉` / `◯`, 흐린 설명, 초록 `[설치됨]` 태그로 그리고, 확인은 `←`/`→` 로 예 / 아니오를 고릅니다.
+- 한글은 2칸으로 계산해 박스를 맞춥니다 (macOS 기본 perl 사용, 없으면 글자 수로 대신).
 
-메뉴에서 고른 작업이 끝나면 메뉴로 돌아옵니다. 옵션은 하위 스크립트에 그대로 넘어가고,
-하위 스크립트(`scripts/lib/*.sh`, `scripts/macos/setup.sh`)는 단독으로 실행해도 됩니다.
-
-#### TUI 와 gum
-
-TUI 는 [gum](https://github.com/charmbracelet/gum) 으로 그립니다 (Nord 색상).
-gum 이 없으면 경고와 함께 설치 방법(`brew install gum`, Brewfile 에 포함)을 보여 준 뒤,
-기본 bash TUI 로 계속합니다. 새 머신은 Homebrew 조차 없는 상태라 gum 없이도 끝까지 동작해야 하기 때문입니다.
-
-`DOTFILES_NO_GUM=1` 을 주면 gum 이 있어도 기본 TUI 를 씁니다. 화면 컴포넌트는 `scripts/lib/ui.sh` 에 있습니다.
+화면 컴포넌트는 `scripts/lib/ui.sh` 에 있습니다.
 
 `applications/` 의 설정 파일은 초기 세팅의 `dotfiles` 항목이 원래 위치에 심볼릭 링크합니다.
 
@@ -85,11 +109,11 @@ gum 이 없으면 경고와 함께 설치 방법(`brew install gum`, Brewfile �
 > 설정에는 `D2KodingLigature Nerd Font` 를 그대로 쓰세요.
 
 ```bash
-bash ~/dotfiles/scripts/dotfiles.sh font              # ~/Library/Fonts 로 복사
-bash ~/dotfiles/scripts/dotfiles.sh font --list       # 현재 설치 상태 확인
-bash ~/dotfiles/scripts/dotfiles.sh font --dry-run    # 변경 없이 실행 내용만 출력
-bash ~/dotfiles/scripts/dotfiles.sh font --link       # 복사 대신 심볼릭 링크 (폰트를 인식하지 못할 수 있음)
-bash ~/dotfiles/scripts/dotfiles.sh font --uninstall  # 이 스크립트가 설치한 것만 제거
+~/dotfiles/dotfiles.sh font              # ~/Library/Fonts 로 복사
+~/dotfiles/dotfiles.sh font --list       # 현재 설치 상태 확인
+~/dotfiles/dotfiles.sh font --dry-run    # 변경 없이 실행 내용만 출력
+~/dotfiles/dotfiles.sh font --link       # 복사 대신 심볼릭 링크 (폰트를 인식하지 못할 수 있음)
+~/dotfiles/dotfiles.sh font --uninstall  # 이 스크립트가 설치한 것만 제거
 ```
 
 macOS 초기 세팅의 `font` 항목도 같은 스크립트(`scripts/lib/font.sh`)를 호출합니다.
@@ -133,48 +157,17 @@ font-size = 14
 cd ~/dotfiles/assets/fonts && sha256sum -c SHA256SUMS   # 커밋된 파일 무결성 확인
 ```
 
-### SSH / SFTP
-
-서버 접속 정보를 손으로 적는 대신 `scripts/lib/ssh.sh` 가 묻고, **실제로 연결되는지 확인한 뒤에만** 저장합니다.
-
-```bash
-bash ~/dotfiles/scripts/dotfiles.sh ssh                  # 메뉴
-bash ~/dotfiles/scripts/dotfiles.sh ssh add              # 호스트 등록
-bash ~/dotfiles/scripts/dotfiles.sh ssh list             # 등록된 호스트 목록
-bash ~/dotfiles/scripts/dotfiles.sh ssh check [호스트]   # 헬스체크 (--all 은 전부)
-bash ~/dotfiles/scripts/dotfiles.sh ssh sftp [호스트]    # <프로젝트>/.vscode/sftp.json 생성
-```
-
-`-n`/`--dry-run` 은 설정 파일을 쓰지 않고(연결 확인은 실제로 합니다), `-y`/`--yes` 는 확인 질문을 건너뜁니다.
-`add` 는 `--name --host --user --port --key`, `sftp` 는 `--dir --remote` 로 값을 미리 줄 수 있습니다.
-
-헬스체크는 세 단계로 나뉘어 어디서 막혔는지 보여 줍니다.
-
-| 단계        | 확인하는 것                              | 실패했을 때 볼 곳                  |
-| ----------- | ---------------------------------------- | ---------------------------------- |
-| 서버 응답   | 주소·포트에서 SSH 서버가 응답하는지      | 주소, 포트, 방화벽, VPN            |
-| SSH 인증    | 키로 로그인되는지                        | 서버의 `~/.ssh/authorized_keys`    |
-| SFTP        | SFTP 가 열리는지 (`sftp` 는 서버 경로까지) | 서버의 `Subsystem sftp` 설정       |
-
-- **`add`** — 처음 보는 서버면 호스트 키 지문을 보여 주고 신뢰할지 묻습니다. 키가 서버에 없으면
-  공개 키를 등록합니다(이때만 서버 비밀번호가 필요하고, `ssh` 가 직접 묻습니다).
-  세 단계를 통과하면 `~/.ssh/config` 끝에 `Host` 블록을 덧붙입니다. 기존 내용은 건드리지 않고 먼저 백업합니다.
-- **`sftp`** — [natizyskunk.sftp](https://open-vsx.org/extension/Natizyskunk/sftp) 확장이 읽는 설정 파일을 만듭니다.
-  서버 경로에 실제로 들어갈 수 있는지 확인한 뒤 쓰고, git 저장소 안이면 `.gitignore` 에 추가할지 묻습니다.
-- **비밀번호는 받거나 저장하지 않습니다.** 접속 정보도 이 레포가 아니라 `~/.ssh/config` 와
-  각 프로젝트의 `.vscode/sftp.json` 에만 남습니다.
-
 ### AI CLI
 
 Claude Code, Codex, Antigravity 를 각자의 공식 설치 스크립트로 한 번에 설치합니다.
 셋 다 `~/.local/bin` 에 설치되고, 이미 있는 CLI 는 건너뜁니다. macOS 초기 세팅의 `ai` 항목도 같은 스크립트(`scripts/lib/ai-cli.sh`)를 호출합니다.
 
 ```bash
-bash ~/dotfiles/scripts/dotfiles.sh ai                    # 없는 CLI 를 전부 설치
-bash ~/dotfiles/scripts/dotfiles.sh ai --only codex,agy   # 일부만
-bash ~/dotfiles/scripts/dotfiles.sh ai --list             # 설치 상태와 버전
-bash ~/dotfiles/scripts/dotfiles.sh ai --dry-run          # 실행할 명령만 출력
-bash ~/dotfiles/scripts/dotfiles.sh ai --update           # claude, codex 설치 스크립트를 다시 실행
+~/dotfiles/dotfiles.sh ai                    # 없는 CLI 를 전부 설치
+~/dotfiles/dotfiles.sh ai --only codex,agy   # 일부만
+~/dotfiles/dotfiles.sh ai --list             # 설치 상태와 버전
+~/dotfiles/dotfiles.sh ai --dry-run          # 실행할 명령만 출력
+~/dotfiles/dotfiles.sh ai --update           # claude, codex 설치 스크립트를 다시 실행
 ```
 
 | key      | CLI         | 실행 파일 | 설치 스크립트                                              |
@@ -202,22 +195,23 @@ cd ~/work/<project> && sdk env
 
 ### Setup
 
-새 머신의 초기 세팅은 `scripts/macos/setup.sh` 에 있습니다. `dotfiles.sh setup` 이 이 스크립트를 실행합니다.
+새 머신의 초기 세팅은 `scripts/macos/setup.sh` 에 있습니다. `dotfiles.sh` 의 "Mac 설정하기" 가
+이 항목들을 보여 주고, `dotfiles.sh setup` 으로 체크리스트만 바로 띄울 수도 있습니다.
 
 ```bash
 git clone git@github.com:LIBRA-PARK/dotfiles.git ~/dotfiles
-bash ~/dotfiles/scripts/dotfiles.sh setup
+~/dotfiles/dotfiles.sh setup
 ```
 
-체크리스트 TUI가 뜹니다. `↑`/`↓` 이동, `space` 선택, `enter` 확인, `esc` 취소
-(gum 이 없을 때의 기본 TUI 는 `a` 전체, `n` 해제도 지원). 고른 뒤 한 번 더 확인하고 설치합니다.
+체크리스트 TUI가 뜹니다. `↑`/`↓` 이동, `space` 선택, `a` 전체, `n` 해제, `enter` 확인, `esc` 취소.
+고른 뒤 한 번 더 확인하고 설치합니다.
 이미 설치된 항목은 `[설치됨]` 으로 표시되고 기본 해제됩니다.
 
 ```bash
-bash scripts/dotfiles.sh setup --list              # 항목과 현재 설치 상태만 확인
-bash scripts/dotfiles.sh setup --dry-run           # 변경 없이 실행 내용만 출력
-bash scripts/dotfiles.sh setup --all               # 전체 항목을 질문 없이 설치
-bash scripts/dotfiles.sh setup --only node,claude  # 특정 항목만 설치
+./dotfiles.sh setup --list              # 항목과 현재 설치 상태만 확인
+./dotfiles.sh setup --dry-run           # 변경 없이 실행 내용만 출력
+./dotfiles.sh setup --all               # 전체 항목을 질문 없이 설치
+./dotfiles.sh setup --only node,ai      # 특정 항목만 설치
 ```
 
 | key           | 항목                     | 내용                                              |

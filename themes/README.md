@@ -4,11 +4,11 @@
 고른 테마를 각 앱에 한 번에 적용합니다.
 
 ```bash
-bash scripts/dotfiles.sh theme                              # 테마와 앱을 골라서 적용 (TUI)
-bash scripts/dotfiles.sh theme tokyo-night-light            # 지원하는 모든 앱에 적용
-bash scripts/dotfiles.sh theme nord --only cursor,ghostty   # 일부 앱만
-bash scripts/dotfiles.sh theme nord --dry-run               # 바뀔 내용만 미리 보기
-bash scripts/dotfiles.sh theme --list                       # 테마 x 앱 지원 현황
+./dotfiles.sh theme                              # 테마와 앱을 골라서 적용 (TUI)
+./dotfiles.sh theme tokyo-night-light            # 지원하는 모든 앱에 적용
+./dotfiles.sh theme nord --only cursor,ghostty   # 일부 앱만
+./dotfiles.sh theme nord --dry-run               # 바뀔 내용만 미리 보기
+./dotfiles.sh theme --list                       # 테마 x 앱 지원 현황
 ```
 
 <!-- INDEX:START -->
@@ -87,7 +87,7 @@ themes/
 
 - **테마 추가**: 각 앱 디렉토리에 `<새테마>.<THEME_EXT>` 를 넣습니다.
 - **앱 추가**: `themes/<앱>/app.conf` 와 테마 파일을 만듭니다.
-- 어느 쪽이든 넣은 뒤 `bash scripts/dotfiles.sh themes-index` 로 위 인덱스를 갱신합니다.
+- 어느 쪽이든 넣은 뒤 `./dotfiles.sh themes-index` 로 위 인덱스를 갱신합니다.
 - `app` 은 테마 이름으로 쓸 수 없습니다 (`app.conf` 와 겹침).
 
 > 공개 저장소입니다. 세션·계정 정보가 섞이지 않도록 색상 등 테마 값만 넣으세요.
