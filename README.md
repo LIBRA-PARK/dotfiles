@@ -56,8 +56,7 @@ dotfiles/
 │   ├── ghostty/      # Ghostty config
 │   ├── git/          # .gitconfig, .gitignore_global
 │   ├── shell/        # .zshrc, .zprofile, aliases
-│   ├── homebrew/     # Brewfile (설치할 CLI 패키지 목록)
-│   └── sdkman/       # 프로젝트별 .sdkmanrc (work/, personal/)
+│   └── homebrew/     # Brewfile (설치할 CLI 패키지 목록)
 ├── assets/
 │   └── fonts/        # 코딩 폰트 (JetBrains Mono + D2Coding, Nerd Font 패치본)
 ├── themes/         # 앱별 테마 값 (themes/README.md 참고)
@@ -87,7 +86,6 @@ TUI 는 외부 도구 없이 순수 bash 로 그립니다. 새 Mac 에는 Homebr
 | Claude Code | `~/.claude/statusline-command.sh`            |
 | Git         | `~/.gitconfig`                               |
 | Shell       | `~/.zshrc`, `~/.zprofile`                    |
-| SDKMAN      | `<project>/.sdkmanrc`                        |
 | Fonts       | `~/Library/Fonts/`                           |
 
 ### Fonts
@@ -180,19 +178,6 @@ Claude Code, Codex, Antigravity 를 각자의 공식 설치 스크립트로 한 
 - Antigravity 는 스스로 백그라운드 업데이트하므로 `--update` 에서도 건너뜁니다.
 - 설치 후 `~/.local/bin` 이 PATH 에 없으면 경고와 함께 추가할 줄을 알려 줍니다.
 
-### SDKMAN
-
-프로젝트별 `.sdkmanrc`를 `applications/sdkman/<work|personal>/<project>/.sdkmanrc` 형태로 보관합니다.
-
-```bash
-# 예시: 회사 프로젝트
-ln -s ~/dotfiles/applications/sdkman/work/<project>/.sdkmanrc ~/work/<project>/.sdkmanrc
-cd ~/work/<project> && sdk env
-```
-
-> ⚠️ 버전 정보(`java=21.0.4-tem` 등)처럼 민감하지 않은 설정만 커밋합니다.
-> 사내 저장소 URL, 토큰, 계정 정보 등은 절대 포함하지 마세요.
-
 ### Setup
 
 새 머신의 초기 세팅은 `scripts/macos/setup.sh` 에 있습니다. `dotfiles.sh` 의 "Mac 설정하기" 가
@@ -223,8 +208,6 @@ git clone git@github.com:LIBRA-PARK/dotfiles.git ~/dotfiles
 | `ohmyzsh`     | Oh My Zsh                | `--unattended` 로 설치 (셸 변경은 별도 항목)      |
 | `node`        | Node.js                  | fnm + 최신 LTS, `.zshrc` 에 `fnm env` 등록        |
 | `ai`          | AI CLI                   | Claude Code · Codex · Antigravity (위 AI CLI 참고) |
-| `herdr`       | Herdr                    | herdr.dev 설치 스크립트                           |
-| `sdkman`      | SDKMAN                   | JVM 툴체인 매니저 (bash 4 이상이 없으면 Homebrew 로 먼저 설치) |
 | `font`        | Fonts                    | JetBrains Mono + D2Coding (Nerd Font 아이콘 포함) |
 | `dotfiles`    | dotfiles 링크            | `applications/` 심볼릭 링크 + 에디터 확장 설치    |
 | `shell`       | 기본 셸                  | `chsh` 로 zsh 전환                                |
