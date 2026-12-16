@@ -9,6 +9,9 @@
 #   bash scripts/macos/setup.sh --list          # 설치 항목과 현재 상태만 확인
 #   bash scripts/macos/setup.sh --links         # 설정 파일 링크 상태 (깨진 링크 · 일반 파일로 바뀐 것 표시)
 #   bash scripts/macos/setup.sh --items         # 항목을 key|라벨|설명|설치됨(1/0) 으로 출력 (dotfiles.sh 용)
+#   bash scripts/macos/setup.sh --p10k-styles   # Powerlevel10k 스타일을 key|이름|설명 으로 출력 (dotfiles.sh 용)
+#
+# Powerlevel10k 스타일은 DOTFILES_P10K_STYLE=lean|classic|rainbow|... 로 정한다. (없으면 lean, 이미 있으면 유지)
 #
 # 모든 항목은 여러 번 실행해도 안전(idempotent)합니다.
 # macOS 기본 bash 3.2 에서 동작하도록 연관배열/mapfile 등은 쓰지 않습니다.
@@ -27,6 +30,7 @@ ASSUME_YES=false
 LIST_ONLY=false
 ITEMS_ONLY=false
 LINKS_ONLY=false
+STYLES_ONLY=false
 ONLY_KEYS=""
 
 # 원격 설치 스크립트를 내려받아 실행한다.
@@ -34,7 +38,8 @@ ONLY_KEYS=""
 run_remote_script() {
   local url="$1" desc="$2" shell="${3:-bash}"
   if $DRY_RUN; then
-    printf '    %s[dry-run]%s %s ← %s\n' "$C_DIM" "$C_RESET" "$desc" "$url"
+    # 4번째 인자는 sh -c 의 $0 자리이므로 넘길 인자는 5번째부터다.
+    printf '    %s[dry-run]%s %s ← %s%s\n' "$C_DIM" "$C_RESET" "$desc" "$url" "${5:+ ${*:5}}"
     return 0
   fi
   local script
@@ -52,6 +57,7 @@ ITEMS=(
   "brewfile|Brewfile 패키지|ripgrep, fzf, bat 등 CLI 도구 모음"
   "ghostty|Ghostty|GPU 가속 터미널 에뮬레이터"
   "ohmyzsh|Oh My Zsh|zsh 프레임워크 (플러그인, 테마)"
+  "p10k|Powerlevel10k|zsh 프롬프트 테마, 스타일 선택 (Nerd Font 사용)"
   "node|Node.js (fnm)|fnm 버전 매니저 + 최신 LTS"
   "ai|AI CLI|Claude Code · Codex · Antigravity (공식 설치 스크립트)"
   "font|Fonts|JetBrainsMono + D2Coding (Nerd Font 아이콘 포함)"
@@ -93,6 +99,7 @@ item_installed() {
     homebrew)    has brew ;;
     ghostty)     [[ -d "/Applications/Ghostty.app" ]] ;;
     ohmyzsh)     [[ -d "$HOME/.oh-my-zsh" ]] ;;
+    p10k)        [[ -d "$P10K_DIR" && -f "$HOME/.p10k.zsh" ]] ;;
     node)        has fnm ;;
     ai)          ai_installed ;;
     font)        [[ -e "$HOME/Library/Fonts/JetBrainsMonoNerdFont-Regular.ttf" ]] ;;
@@ -370,14 +377,96 @@ install_ohmyzsh() {
 
   # --unattended: 설치 후 zsh 로 전환하거나 chsh 를 실행하지 않는다.
   # (셸 변경은 'shell' 항목에서 따로 처리한다.)
+  # ~/.zshrc 가 이미 이 레포로 링크돼 있으면 설치 스크립트가 바꿔치지 않게 한다.
+  local args=(--unattended)
+  [[ "$(link_state shell/.zshrc "$HOME/.zshrc")" == "linked" ]] && args+=(--keep-zshrc)
   run_remote_script \
     "https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh" \
     "Oh My Zsh 설치 스크립트 실행" \
-    sh "" --unattended || return 1
+    sh "" "${args[@]}" || return 1
   ok "설치 완료"
 
   if [[ -f "$APPS_DIR/shell/.zshrc" ]]; then
     warn "Oh My Zsh 가 만든 ~/.zshrc 는 dotfiles 링크 단계에서 백업 후 교체됩니다."
+  fi
+}
+
+# ------------------------------------------------------- Powerlevel10k --
+
+P10K_DIR="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/themes/powerlevel10k"
+P10K_REPO="https://github.com/romkatv/powerlevel10k.git"
+
+# key|이름|설명. key 는 Powerlevel10k 의 config/p10k-<key>.zsh 템플릿 이름이다.
+# keep · configure 는 템플릿이 아니라 동작이다.
+P10K_STYLES=(
+  "lean|Lean|한 줄 · 배경 없이 깔끔한 기본 스타일 (추천)"
+  "classic|Classic|구분선과 회색 배경이 있는 스타일"
+  "rainbow|Rainbow|색 블록이 이어지는 화려한 스타일"
+  "pure|Pure|Pure 테마처럼 최소한만 표시"
+  "robbyrussell|robbyrussell|Oh My Zsh 기본 테마와 같은 모양"
+  "lean-8colors|Lean 8색|색을 적게 쓰는 터미널용 Lean"
+  "configure|직접 고르기|새 터미널을 열면 p10k 설정 마법사가 질문하며 만든다"
+)
+
+print_p10k_styles() {
+  local entry
+  [[ -f "$HOME/.p10k.zsh" ]] && printf 'keep|지금 설정 유지|~/.p10k.zsh 를 그대로 둔다\n'
+  for entry in "${P10K_STYLES[@]}"; do printf '%s\n' "$entry"; done
+}
+
+# 테마를 설치하고 ~/.p10k.zsh 에 스타일을 적용한다.
+install_p10k() {
+  if [[ -d "$P10K_DIR" ]]; then
+    skip "테마 이미 설치됨 ${C_DIM}(업데이트: git -C ${P10K_DIR/#$HOME/~} pull)${C_RESET}"
+  else
+    if [[ ! -d "$HOME/.oh-my-zsh" ]] && ! $DRY_RUN; then
+      warn "Oh My Zsh 가 없어 건너뜁니다. Oh My Zsh 항목을 먼저 설치하세요."
+      return 1
+    fi
+    has git || $DRY_RUN || { warn "git 이 없습니다. Xcode Command Line Tools 를 먼저 설치하세요."; return 1; }
+    run git clone --depth=1 "$P10K_REPO" "$P10K_DIR" || return 1
+    ok "테마 설치 완료"
+  fi
+
+  local cfg="$HOME/.p10k.zsh" style="${DOTFILES_P10K_STYLE:-}"
+  if [[ -z "$style" ]]; then
+    # 따로 고르지 않았으면 있는 설정은 두고, 없을 때만 기본 스타일을 넣는다.
+    if [[ -f "$cfg" ]]; then style=keep; else style=lean; fi
+  fi
+
+  case "$style" in
+    keep)
+      skip "프롬프트 스타일 ${C_DIM}(~/.p10k.zsh 유지)${C_RESET}"
+      ;;
+    configure)
+      if [[ -f "$cfg" ]]; then
+        warn "기존 스타일 백업: ~/.p10k.zsh -> ~/.p10k.zsh.$BACKUP_SUFFIX"
+        run mv "$cfg" "$cfg.$BACKUP_SUFFIX"
+      fi
+      ok "새 터미널을 열면 p10k 설정 마법사가 시작됩니다. ${C_DIM}(언제든 p10k configure)${C_RESET}"
+      ;;
+    *)
+      local tpl="$P10K_DIR/config/p10k-$style.zsh"
+      if [[ ! -f "$tpl" ]] && ! $DRY_RUN; then
+        fail "알 수 없는 스타일: $style ${C_DIM}(--p10k-styles 로 확인)${C_RESET}"
+        return 1
+      fi
+      if [[ -f "$cfg" ]] && cmp -s "$tpl" "$cfg"; then
+        skip "프롬프트 스타일 $style ${C_DIM}(이미 적용됨)${C_RESET}"
+        return 0
+      fi
+      if [[ -f "$cfg" ]]; then
+        warn "기존 스타일 백업: ~/.p10k.zsh -> ~/.p10k.zsh.$BACKUP_SUFFIX"
+        run mv "$cfg" "$cfg.$BACKUP_SUFFIX"
+      fi
+      run cp "$tpl" "$cfg" || return 1
+      ok "프롬프트 스타일: $style ${C_DIM}(세부 조정: p10k configure)${C_RESET}"
+      ;;
+  esac
+
+  # 이 레포의 .zshrc 가 아니면 테마를 켜는 줄이 없을 수 있다.
+  if [[ "$(link_state shell/.zshrc "$HOME/.zshrc")" != "linked" ]]; then
+    warn "~/.zshrc 가 이 레포로 연결돼 있지 않습니다. dotfiles 링크 항목을 실행해야 테마가 켜집니다."
   fi
 }
 
@@ -517,6 +606,7 @@ install_item() {
     brewfile)    install_brewfile ;;
     ghostty)     install_ghostty ;;
     ohmyzsh)     install_ohmyzsh ;;
+    p10k)        install_p10k ;;
     node)        install_node ;;
     ai)          install_ai ;;
     font)        install_font ;;
@@ -553,7 +643,7 @@ print_items() {
   done
 }
 
-usage() { usage_from "${BASH_SOURCE[0]}" 15; }
+usage() { usage_from "${BASH_SOURCE[0]}" 18; }
 
 main() {
   while (($#)); do
@@ -563,6 +653,7 @@ main() {
       -l|--list)    LIST_ONLY=true ;;
       --items)      ITEMS_ONLY=true ;;
       --links)      LINKS_ONLY=true ;;
+      --p10k-styles) STYLES_ONLY=true ;;
       -o|--only)    shift; ONLY_KEYS="${1:-}"; [[ -n "$ONLY_KEYS" ]] || die "--only 에 항목이 필요합니다." ;;
       --only=*)     ONLY_KEYS="${1#*=}" ;;
       -h|--help)    usage; exit 0 ;;
@@ -578,6 +669,7 @@ main() {
   $LIST_ONLY && { print_list; exit 0; }
   $ITEMS_ONLY && { print_items; exit 0; }
   $LINKS_ONLY && { print_links; exit $?; }
+  $STYLES_ONLY && { print_p10k_styles; exit 0; }
 
   if [[ -n "$ONLY_KEYS" ]]; then
     select_only_keys "$ONLY_KEYS"

@@ -73,6 +73,8 @@ W_KEYS=""          # setup 항목 key (쉼표 구분)
 W_LABELS=""        # 확인 화면에 보일 setup 항목 라벨 (줄 단위)
 W_AI=""            # AI CLI key (쉼표 구분). 비면 없는 것 전부
 W_AI_UPDATE=false  # 이미 설치된 AI CLI 를 골랐으면 다시 설치
+W_P10K=""          # Powerlevel10k 스타일 key
+W_P10K_NAME=""     # 확인 화면에 보일 스타일 이름
 W_THEME=""         # 테마 이름. 테마를 고르면 먼저 "?" 로 표시해 둔다
 W_THEME_APPS=""    # 테마를 적용할 앱 key (쉼표 구분)
 W_THEME_NAMES=""   # 확인 화면에 보일 앱 이름
@@ -164,6 +166,27 @@ ask_ai() {
   return 0
 }
 
+# 2/4 — Powerlevel10k 를 골랐으면 프롬프트 스타일
+ask_p10k() {
+  W_P10K=""; W_P10K_NAME=""
+  has_key p10k || return 0
+
+  local key name desc picked i keys=() names=() displays=()
+  while IFS='|' read -r key name desc; do
+    [[ -n "$key" ]] || continue
+    keys+=("$key"); names+=("$name"); displays+=("$name — $desc")
+  done < <(bash "$SETUP_SH" --p10k-styles)
+
+  screen "2/4  터미널 프롬프트를 어떤 스타일로 할까요?  (나중에 p10k configure 로 바꿀 수 있습니다)"
+  local UI_SCREEN=_screen_head
+  picked="$(ui_choose "Powerlevel10k 스타일" "${displays[@]}")" || return 1
+  for ((i = 0; i < ${#keys[@]}; i++)); do
+    [[ "$picked" == "${displays[$i]}" ]] || continue
+    W_P10K="${keys[$i]}"; W_P10K_NAME="${names[$i]}"
+  done
+  return 0
+}
+
 # 2/4 — 테마를 골랐으면 어떤 테마를 어느 앱에
 ask_theme() {
   W_THEME_APPS=""; W_THEME_NAMES=""
@@ -223,6 +246,7 @@ confirm_plan() {
         if [[ "$line" == "AI CLI" && -n "$W_AI" ]]; then
           line="$line ($W_AI$($W_AI_UPDATE && printf ' · 설치된 것은 업데이트'))"
         fi
+        [[ "$line" == "Powerlevel10k" && -n "$W_P10K_NAME" ]] && line="$line (스타일: $W_P10K_NAME)"
         printf '    • %s\n' "$line"
       done <<<"$W_LABELS"
     fi
@@ -238,6 +262,8 @@ confirm_plan() {
       { has_key homebrew || has_key shell; } \
         && printf '  %s!%s Homebrew 설치·기본 셸 변경 중에 Mac 비밀번호를 물을 수 있습니다.\n' "$C_YELLOW" "$C_RESET"
       has_key macos    && printf '  %s!%s macOS 기본 설정은 키 반복 속도 · Finder 숨김 파일 · Dock 자동 숨김 · 스크린샷 위치를 바꿉니다.\n' "$C_YELLOW" "$C_RESET"
+      has_key p10k && ! has_key dotfiles \
+        && printf '  %s!%s Powerlevel10k 는 ~/.zshrc 가 이 레포로 링크돼 있어야 켜집니다. 아직이면 dotfiles 링크도 고르세요.\n' "$C_YELLOW" "$C_RESET"
       has_key dotfiles && printf '  %s!%s 기존 설정 파일은 .bak.<시각> 으로 백업한 뒤 이 레포로 링크합니다. (%s)\n' "$C_YELLOW" "$C_RESET" "${DOTFILES_DIR/#$HOME/~}"
     fi
     printf '\n'
@@ -254,7 +280,7 @@ run_plan() {
   if $W_DRY; then ui_title "Mac 설정하기" "미리보기 중 · 실제로는 아무것도 바꾸지 않습니다"
   else            ui_title "Mac 설정하기" "실행 중 · 끝나면 결과를 모아서 보여 줍니다"; fi
   if [[ -n "$W_KEYS" ]]; then
-    DOTFILES_AI_ONLY="$W_AI" DOTFILES_AI_UPDATE="$W_AI_UPDATE" \
+    DOTFILES_AI_ONLY="$W_AI" DOTFILES_AI_UPDATE="$W_AI_UPDATE" DOTFILES_P10K_STYLE="$W_P10K" \
       bash "$SETUP_SH" --only "$W_KEYS" ${dry[@]+"${dry[@]}"}
     rc=$?
     results="$results$( ((rc == 0)) && printf 'ok' || printf 'fail')|설치 · 설정"$'\n'
@@ -278,6 +304,7 @@ run_plan() {
 wizard() {
   ask_tasks  || return 0
   ask_ai     || return 0
+  ask_p10k   || return 0
   ask_theme  || return 0
   [[ -n "$W_KEYS" || -n "$W_THEME" ]] || { warn "실행할 항목이 없습니다."; return 0; }
   ask_mode   || return 0

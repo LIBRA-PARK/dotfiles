@@ -32,9 +32,10 @@ git clone https://github.com/LIBRA-PARK/dotfiles.git ~/dotfiles
 | Xcode Command Line Tools | git, 컴파일러 등 기본 개발 도구 |
 | Homebrew · Brewfile | 패키지 매니저와 CLI 도구 모음 ([`Brewfile`](./applications/homebrew/Brewfile) 에서 수정) |
 | Ghostty · Oh My Zsh · Node.js | 터미널, zsh 프레임워크, fnm + 최신 LTS |
+| Powerlevel10k | zsh 프롬프트 테마. 마법사에서 스타일(Lean · Classic · Rainbow · Pure 등)을 고르거나 p10k 설정 마법사로 직접 만듦 |
 | AI CLI | Claude Code · Codex · Antigravity (각 공식 설치 스크립트) |
 | Fonts | JetBrains Mono + D2Coding Nerd Font (한글 · 아이콘) |
-| dotfiles 링크 | [`applications/`](./applications) 의 설정 파일을 원래 위치에 심볼릭 링크 |
+| dotfiles 링크 | [`applications/`](./applications) 의 설정 파일을 원래 위치에 심볼릭 링크 (`.zshrc` · Ghostty · Cursor · Claude) |
 | 기본 셸 · macOS 설정 | zsh 로 전환, 키 반복 · Finder · Dock · 스크린샷 위치 |
 | 테마 | Cursor · Ghostty · Orca 에 같은 테마 ([themes/](./themes/README.md)) |
 
@@ -53,6 +54,9 @@ git clone https://github.com/LIBRA-PARK/dotfiles.git ~/dotfiles
 - **백업** — 같은 자리에 있던 설정 파일은 `.bak.<시각>` 으로 백업한 뒤 링크합니다.
 - **링크 점검** — `status` 가 깨진 링크, 다른 곳을 가리키는 링크, 앱이 일반 파일로 바꿔 버린 링크를 보여 줍니다.
   dotfiles 링크 항목을 다시 실행하면 바로잡습니다.
+- **셸 설정** — `~/.zshrc` 는 레포의 [`applications/shell/.zshrc`](./applications/shell/.zshrc) 로 링크됩니다.
+  머신별 설정과 API 키는 `~/.zshrc.local` 에, 프롬프트 스타일은 `~/.p10k.zsh` 에 두며 둘 다 레포에 올라가지 않습니다.
+  스타일을 바꾸려면 마법사에서 Powerlevel10k 를 다시 고르거나 `p10k configure` 를 실행하세요.
 - **비밀 정보 검사** — 커밋할 때 토큰 · API 키 · 개인 키 · `.local` / `.env` 파일이 들어 있으면 커밋을 막습니다.
   (dotfiles 링크 항목이 `git config core.hooksPath .githooks` 로 켭니다)
   비밀 값은 레포가 아니라 머신별 파일(`~/.zshrc.local` 등)에 두세요.
