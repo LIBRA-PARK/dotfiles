@@ -35,7 +35,8 @@ git clone https://github.com/LIBRA-PARK/dotfiles.git ~/dotfiles
 | Powerlevel10k | zsh 프롬프트 테마. 마법사에서 스타일(Lean · Classic · Rainbow · Pure 등)을 고르거나 p10k 설정 마법사로 직접 만듦 |
 | AI CLI | Claude Code · Codex · Antigravity (각 공식 설치 스크립트) |
 | Fonts | JetBrains Mono + D2Coding Nerd Font (한글 · 아이콘) |
-| dotfiles 링크 | [`applications/`](./applications) 의 설정 파일을 원래 위치에 심볼릭 링크 (`.zshrc` · Ghostty · Cursor · Claude) |
+| dotfiles 링크 | [`applications/`](./applications) 의 설정 파일을 원래 위치에 심볼릭 링크 (`.zshrc` · Ghostty · Cursor) |
+| Claude 상태바 | [`statusline.sh`](./applications/claude/statusline.sh) 를 Claude Code 상태바로 연결. 원하지 않으면 체크리스트에서 빼면 됩니다. Orca 안에서는 Orca 사용 한도 표시도 그대로 동작 |
 | 기본 셸 · macOS 설정 | zsh 로 전환, 키 반복 · Finder · Dock · 스크린샷 위치 |
 | 테마 | Cursor · Ghostty · Orca 에 같은 테마 ([themes/](./themes/README.md)) |
 

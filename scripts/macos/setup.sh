@@ -62,6 +62,7 @@ ITEMS=(
   "ai|AI CLI|Claude Code · Codex · Antigravity (공식 설치 스크립트)"
   "font|Fonts|JetBrainsMono + D2Coding (Nerd Font 아이콘 포함)"
   "dotfiles|dotfiles 링크|applications/ 의 설정 파일을 홈에 심볼릭 링크"
+  "statusline|Claude 상태바|레포의 statusline.sh 를 Claude Code 상태바로 연결 (settings.json)"
   "shell|기본 셸을 zsh 로|chsh 로 로그인 셸 변경"
   "macos|macOS 기본 설정|키 반복 속도, Finder, Dock, 스크린샷 위치"
 )
@@ -103,6 +104,7 @@ item_installed() {
     node)        has fnm ;;
     ai)          ai_installed ;;
     font)        [[ -e "$HOME/Library/Fonts/JetBrainsMonoNerdFont-Regular.ttf" ]] ;;
+    statusline)  statusline_installed ;;
     *)           return 1 ;;
   esac
 }
@@ -178,7 +180,6 @@ link_targets() {
     "shell/.zprofile"               "$HOME/.zprofile" \
     "shell/aliases.zsh"             "$HOME/.config/zsh/aliases.zsh" \
     "ghostty/config"                "$HOME/.config/ghostty/config" \
-    "claude/statusline.sh"          "$HOME/.claude/statusline-command.sh" \
     "cursor/settings.json"          "$app_support/Cursor/User/settings.json" \
     "cursor/keybindings.macos.json" "$app_support/Cursor/User/keybindings.json"
 }
@@ -543,6 +544,68 @@ install_dotfiles() {
   ok "cursor 확장 설치 완료"
 }
 
+# ------------------------------------------------------- Claude 상태바 --
+
+STATUSLINE_SRC="claude/statusline.sh"
+STATUSLINE_DST="$HOME/.claude/statusline-command.sh"
+CLAUDE_SETTINGS="$HOME/.claude/settings.json"
+
+# settings.json 의 statusLine 명령 (없으면 빈 값)
+statusline_command() {
+  [[ -f "$CLAUDE_SETTINGS" ]] && has jq || return 0
+  jq -r '.statusLine.command // ""' "$CLAUDE_SETTINGS" 2>/dev/null
+}
+
+# 링크가 이 레포를 가리키고 settings.json 이 그 링크를 실행하면 0
+statusline_installed() {
+  [[ "$(link_state "$STATUSLINE_SRC" "$STATUSLINE_DST")" == "linked" ]] \
+    && [[ "$(statusline_command)" == "$STATUSLINE_DST" ]]
+}
+
+# statusline.sh 를 ~/.claude 에 링크하고 settings.json 의 statusLine 을 그 링크로 바꾼다.
+# Orca 같은 앱이 statusLine 을 자기 훅으로 바꿔 두는 경우가 있어, 다른 명령이면 백업 후 교체한다.
+# (Orca 훅으로 넘기는 일은 statusline.sh 가 직접 한다)
+install_statusline() {
+  link "$STATUSLINE_SRC" "$STATUSLINE_DST" || return 1
+
+  has jq || $DRY_RUN || { warn "jq 가 없습니다. $(jq_install_hint) 후 다시 실행하세요."; return 1; }
+
+  local cur
+  cur="$(statusline_command)"
+  if [[ "$cur" == "$STATUSLINE_DST" ]]; then
+    skip "settings.json statusLine ${C_DIM}(이미 연결됨)${C_RESET}"
+    return 0
+  fi
+  if [[ -n "$cur" ]]; then
+    ((${#cur} > 60)) && cur="${cur:0:60}…"
+    info "기존 statusLine 명령을 교체합니다: ${C_DIM}${cur}${C_RESET}"
+  fi
+
+  if $DRY_RUN; then
+    printf '    %s[dry-run]%s %s 의 statusLine.command = %s\n' "$C_DIM" "$C_RESET" "$CLAUDE_SETTINGS" "$STATUSLINE_DST"
+    return 0
+  fi
+
+  mkdir -p "$(dirname "$CLAUDE_SETTINGS")"
+  if [[ -f "$CLAUDE_SETTINGS" ]]; then
+    cp "$CLAUDE_SETTINGS" "$CLAUDE_SETTINGS.$BACKUP_SUFFIX" || return 1
+    warn "기존 설정 백업: $CLAUDE_SETTINGS -> $CLAUDE_SETTINGS.$BACKUP_SUFFIX"
+  else
+    printf '{}\n' >"$CLAUDE_SETTINGS"
+  fi
+
+  local tmp
+  tmp="$(mktemp)" || return 1
+  if jq --arg c "$STATUSLINE_DST" '.statusLine = {type: "command", command: $c, padding: 0}' \
+       "$CLAUDE_SETTINGS" >"$tmp"; then
+    cat "$tmp" >"$CLAUDE_SETTINGS"   # mv 대신 덮어써서 파일 권한을 유지한다
+    rm -f "$tmp"
+  else
+    rm -f "$tmp"; fail "settings.json 을 읽지 못했습니다 (JSON 형식 확인)"; return 1
+  fi
+  ok "Claude Code 상태바 연결 ${C_DIM}(다음 메시지부터 적용)${C_RESET}"
+}
+
 install_shell() {
   local zsh_path
   zsh_path="$(command -v zsh || true)"
@@ -611,6 +674,7 @@ install_item() {
     ai)          install_ai ;;
     font)        install_font ;;
     dotfiles)    install_dotfiles ;;
+    statusline)  install_statusline ;;
     shell)       install_shell ;;
     macos)       install_macos ;;
     *)           fail "알 수 없는 항목: $1"; return 1 ;;

@@ -5,6 +5,14 @@
 
 input=$(cat)
 
+# Orca 안에서 실행 중이면 Orca 훅에도 같은 입력을 넘긴다 (사용 한도 표시용).
+# Orca 가 settings.json 의 statusLine 을 자기 훅으로 바꿔 두므로, 이 스크립트를 연결하면서
+# Orca 기능은 유지하기 위함. 백그라운드로 돌려 상태바 출력이 늦어지지 않게 한다.
+ORCA_SL="$HOME/.orca/agent-hooks/claude-statusline.sh"
+if [ -n "${ORCA_PANE_KEY-}${ORCA_AGENT_PANE-}" ] && [ -x "$ORCA_SL" ]; then
+  ( printf '%s' "$input" | /bin/sh "$ORCA_SL" >/dev/null 2>&1 & )
+fi
+
 # jq 한 번 호출로 필요한 값을 모두 추출 (US 문자 구분; 탭은 빈 필드가 합쳐져 값이 밀림)
 IFS=$'\x1f' read -r cwd model used_pct dur_ms five_h seven_d < <(
   echo "$input" | jq -r '[
